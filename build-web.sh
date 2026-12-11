@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' extension/manifest.json | head -1)
-cp extension/popup.js extension/popup.css web/
+cp extension/popup.js extension/popup.css extension/theme.js web/
 sed "s/__VERSION__/$v/g" web/index.src.html > web/index.html
 sed -i.bak "s/^const VERSION = .*/const VERSION = \"courtside-$v\";/" web/sw.js && rm web/sw.js.bak
 echo "web/ built for v$v"

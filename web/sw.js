@@ -1,6 +1,6 @@
 // Courtside service worker: the site works offline, ESPN data falls back to the last copy seen.
 const VERSION = "courtside-1.1.2";
-const SHELL = ["./", "index.html", "popup.js", "popup.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/icon.svg"];
+const SHELL = ["./", "index.html", "popup.js", "popup.css", "theme.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/icon.svg"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

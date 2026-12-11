@@ -75,6 +75,24 @@ function wireLinks(root) {
 }
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.tab)));
 
+// Header button: Auto (follow the system) → Light → Dark. theme.js applies the saved choice on load.
+const THEMES = {
+  auto: ["Theme: auto", '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>'],
+  light: ["Theme: light", '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>'],
+  dark: ["Theme: dark", '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>'],
+};
+function setTheme(t) {
+  if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  try { t === "auto" ? localStorage.removeItem("theme") : localStorage.setItem("theme", t); } catch {}
+  const btn = document.getElementById("themeBtn");
+  if (btn) { btn.innerHTML = THEMES[t][1]; btn.title = THEMES[t][0]; btn.setAttribute("aria-label", THEMES[t][0]); }
+}
+setTheme(document.documentElement.dataset.theme || "auto");
+document.getElementById("themeBtn")?.addEventListener("click", () => {
+  const order = ["auto", "light", "dark"];
+  setTheme(order[(order.indexOf(document.documentElement.dataset.theme || "auto") + 1) % 3]);
+});
+
 /* ---------- Scores ---------- */
 // NBA schedules run on US Eastern dates, so "today" follows New York (rolling over at 6am, after late games end), not the viewer's clock.
 const nbaToday = () => { const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() - 6 * 3600000)).split("-"); return new Date(y, m - 1, d, 12); };
@@ -155,10 +173,20 @@ function gameTag(h) {
   return h.replace(/^NBA /, "");
 }
 
+// Every team's colour, for the bars in standings tables and brackets. Fetched once and cached.
+const inkById = {};
+async function loadInks() {
+  try {
+    const d = await getJSON(`${SITE}/site/v2/sports/basketball/nba/teams`);
+    for (const { team } of d.sports[0].leagues[0].teams) inkById[team.id] = teamInk(team);
+  } catch {}
+}
+const inkOf = id => inkById[id] || "var(--line)";
+
 async function showStandings() {
   loading("Loading standings…");
   try {
-    const data = await getJSON(STANDINGS);
+    const [data] = await Promise.all([getJSON(STANDINGS), loadInks()]);
     main.innerHTML = `
       <div class="toolbar"><h2>Standings</h2><span class="muted">${esc(data.children[0].standings.seasonDisplayName)}</span></div>
       <div class="seg" role="tablist">${[["league", "League"], ["cup", "NBA Cup"], ["playoffs", "Playoffs"]].map(([k, n]) =>
@@ -179,7 +207,7 @@ function drawStandingsPane(pane, data) {
   if (standingsPane === "playoffs") return drawPlayoffs(pane, data);
   pane.innerHTML = `
     <div class="conf-grid">${data.children.map(confTable).join("")}</div>
-    <p class="legend">Seeds 1–6 make the playoffs. Seeds 7–10 go to the play-in tournament (below the dashed line is out). Click a team to see its players.</p>`;
+    <p class="legend key"><span class="k-po">1–6 Playoffs</span><span class="k-pi">7–10 Play-in</span></p>`;
   wireLinks(pane);
 }
 
@@ -255,7 +283,7 @@ async function drawCup(pane, data) {
       <table><tbody>${g.ids.map((id, i) => {
         const r = rec[id], pd = r.pf - r.pa;
         const tag = i === 0 ? `<span class="pill home">Leads</span>` : id === wild[g.conf] ? `<span class="pill">Wild card</span>` : "";
-        return `<tr data-team="${esc(id)}"><td class="rank">${i + 1}</td>
+        return `<tr data-team="${esc(id)}" style="--ink:${inkOf(id)}"><td class="rank">${i + 1}</td>
           <td class="left"><div class="who"><img class="logo" src="${esc(logoOf(teams[id]))}" alt=""><span class="hl">${esc(teams[id].abbreviation)}</span> ${tag}</div></td>
           <td><b>${r.w}-${r.l}</b></td><td class="${pd > 0 ? "w" : pd < 0 ? "l" : ""}">${pd > 0 ? "+" : ""}${pd}</td></tr>`;
       }).join("")}</tbody></table>
@@ -265,7 +293,7 @@ async function drawCup(pane, data) {
     <h3>Group play</h3>
     <div class="facts sched-sum"><span>Games played <b>${played} of ${groupGames.length}</b></span>${ko.length ? `<span>Knockouts start <b>${esc(fmtDay(new Date(ko[0].date)))}</b></span>` : ""}</div>
     <div class="groups"><div class="gcol">${column("West")}</div><div class="gcol">${column("East")}</div></div>
-    <p class="legend">Group winners and the best second-placed team in each conference reach the quarterfinals. Ties here are split by point differential; the official rules check head-to-head first. ESPN doesn't publish the group letters, so groups are numbered.</p>`;
+    <p class="legend">Group winners and the best runner-up in each conference advance. Ties split by point differential.</p>`;
 
   pane.innerHTML = koStarted ? bracket + groupHtml : groupHtml + bracket;
   wireLinks(pane);
@@ -275,7 +303,7 @@ async function drawCup(pane, data) {
 // Compact matchup card. sides: [{ team, seed, value, won, lost, label, link }]; foot is an optional small line under it.
 function miniCard(sides, gameId, foot) {
   const row = s => s?.team?.id
-    ? `<span class="mr2 ${s.won ? "win" : s.lost ? "out" : ""}"${s.link ? ` data-team="${esc(s.team.id)}"` : ""}><img src="${esc(logoOf(s.team))}" alt=""><i>${esc(s.seed || "")}</i><span>${esc(s.team.abbreviation)}</span><b>${esc(s.value ?? "")}</b></span>`
+    ? `<span class="mr2 ${s.won ? "win" : s.lost ? "out" : ""}" style="--ink:${inkOf(s.team.id)}"${s.link ? ` data-team="${esc(s.team.id)}"` : ""}><img src="${esc(logoOf(s.team))}" alt=""><i>${esc(s.seed || "")}</i><span>${esc(s.team.abbreviation)}</span><b>${esc(s.value ?? "")}</b></span>`
     : `<span class="mr2 tbd"><span class="dot"></span><i></i><span>${esc(s?.label || "TBD")}</span><b></b></span>`;
   const title = sides.map(s => s?.team?.displayName || s?.label || "TBD").join(" vs ") + (foot ? ` · ${foot}` : "");
   const tag = gameId ? "button" : "div";
@@ -344,7 +372,7 @@ function projectionModel(data) {
     const slot = (sides, foot, status) => ({ sides, foot, status });
     model[c.abbreviation] = {
       rounds: [
-        [slot([side(0), { label: "Play-in winner" }]), slot([side(3), side(4)]), slot([side(2), side(5)]), slot([side(1), { label: "Play-in winner" }])],
+        [slot([side(0), { label: "Play-in" }]), slot([side(3), side(4)]), slot([side(2), side(5)]), slot([side(1), { label: "Play-in" }])],
         [null, null], [null],
       ],
       playIn: [slot([side(6), side(7)], "7 vs 8", "Winner is the 7 seed"), slot([side(8), side(9)], "9 vs 10", "Loser is out"),
@@ -421,7 +449,7 @@ const slotMini = sl => sl ? miniCard(sl.sides.map(s => ({ ...s, value: s.value ?
 function bigCard(sl) {
   if (!sl) sl = { sides: [{ label: "TBD" }, { label: "TBD" }] };
   const row = s => s?.team?.id
-    ? `<span class="br ${s.won ? "win" : s.lost ? "out" : ""}"${s.link ? ` data-team="${esc(s.team.id)}"` : ""}>
+    ? `<span class="br ${s.won ? "win" : s.lost ? "out" : ""}" style="--ink:${inkOf(s.team.id)}"${s.link ? ` data-team="${esc(s.team.id)}"` : ""}>
         <img src="${esc(logoOf(s.team))}" alt="">${s.seed ? `<i>${esc(s.seed)}</i>` : ""}
         <span class="bn2">${esc(s.team.shortDisplayName || s.team.displayName)}<small>${esc(s.record || "")}</small></span>
         <b>${esc(s.value ?? "")}</b></span>`
@@ -457,7 +485,7 @@ function renderPlayoffs(pane, model) {
       </details>`;
   }
   pane.innerHTML = `${head}${body}
-    <p class="legend">${model.live ? "Series wins shown for each matchup. Click a series to open its latest game." : "Based on the current standings, with each team's record. Once the play-in starts, this becomes the live bracket."} ${poView === "all" ? "Hover a card for full team names." : ""}</p>`;
+    ${model.live ? `<p class="legend">Series wins shown. Click a series for its latest game.</p>` : ""}`;
   pane.querySelectorAll("[data-po]").forEach(b => b.onclick = () => {
     poView = b.dataset.po;
     try { localStorage.setItem("poView", poView); } catch {}
@@ -482,7 +510,7 @@ function confTable(conf) {
     <tbody>${rows.map((e, i) => {
       const diff = stat(e, "differential")?.value ?? 0;
       const strk = stat(e, "streak")?.displayValue || "";
-      return `<tr class="${i === 5 || i === 9 ? "cutoff" : ""}" data-team="${esc(e.team.id)}">
+      return `<tr class="${i === 5 ? "cutoff" : i === 9 ? "cutoff out" : ""}${i < 6 ? " po" : i < 10 ? " pi" : ""}" data-team="${esc(e.team.id)}" style="--ink:${inkOf(e.team.id)}">
         <td class="rank">${i + 1}</td>
         <td><div class="who"><img class="logo" src="${esc(e.team.logos?.[0]?.href)}" alt="" loading="lazy"><span class="hl">${esc(e.team.shortDisplayName)}</span></div></td>
         <td>${esc(stat(e, "wins")?.displayValue)}</td><td>${esc(stat(e, "losses")?.displayValue)}</td>

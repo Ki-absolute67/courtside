@@ -18,12 +18,18 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #14120f; --surface: #1e1b18; --surface-2: #2a2622; --line: #34302b; --fg: #f1ece6;
     --muted: #a39a90; --accent: #f07a3f; --accent-soft: #3a2417;
     --win: #5fc28c; --loss: #f2786f; --shadow: none; color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+  --bg: #14120f; --surface: #1e1b18; --surface-2: #2a2622; --line: #34302b; --fg: #f1ece6;
+  --muted: #a39a90; --accent: #f07a3f; --accent-soft: #3a2417;
+  --win: #5fc28c; --loss: #f2786f; --shadow: none; color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { width: 760px; }
@@ -490,9 +496,15 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
 .game-leaders { background: none; border-top: 1px solid var(--line); border-radius: 0; margin-left: 14px; padding: 8px 0 0; }
 @media (prefers-color-scheme: dark) {
   /* Very dark team colours (Spurs, Nets) would vanish on the dark background: lift them a little. */
-  .team-line { border-left-color: color-mix(in srgb, var(--ink) 72%, #fff); }
-  .team-line.lost { border-left-color: color-mix(in srgb, var(--ink) 40%, var(--surface-2)); }
+  
+  :root:not([data-theme="light"]) .team-line { border-left-color: color-mix(in srgb, var(--ink) 72%, #fff); }
+  :root:not([data-theme="light"]) .team-line.lost { border-left-color: color-mix(in srgb, var(--ink) 40%, var(--surface-2)); }
 }
+/* Very dark team colours (Spurs, Nets) would vanish on the dark background: lift them a little. */
+
+:root[data-theme="dark"] .team-line { border-left-color: color-mix(in srgb, var(--ink) 72%, #fff); }
+:root[data-theme="dark"] .team-line.lost { border-left-color: color-mix(in srgb, var(--ink) 40%, var(--surface-2)); }
+
 
 /* Team pages (and My Team) take the team's colour: a header band, flat tiles, and tabs,
    sorted columns and highlights in the team colour instead of the app's orange. */
@@ -548,12 +560,64 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
   html.web .team-view .tile .v { font-size: 22px; }
 }
 @media (prefers-color-scheme: dark) {
-  .team-view { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
-  .team-view .tile { border-top-color: color-mix(in srgb, var(--ink) 72%, #fff); }
-  .box { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+  :root:not([data-theme="light"]) .team-view { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+  :root:not([data-theme="light"]) .team-view .tile { border-top-color: color-mix(in srgb, var(--ink) 72%, #fff); }
+  :root:not([data-theme="light"]) .box { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
 }
+:root[data-theme="dark"] .team-view { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+:root[data-theme="dark"] .team-view .tile { border-top-color: color-mix(in srgb, var(--ink) 72%, #fff); }
+:root[data-theme="dark"] .box { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+
 .team-view .coach-facts span { border-radius: 4px; }
 @media (max-width: 700px) {
   html.web .coach { grid-template-columns: auto 1fr; }
   html.web .coach-facts { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* Theme button in the header. */
+.bar { gap: 10px; }
+.bar nav { margin-left: auto; }
+.theme-btn { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.theme-btn:hover { color: var(--fg); }
+.theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn svg .fill { fill: currentColor; stroke: none; }
+.theme-btn svg path:only-child { fill: currentColor; stroke: none; }
+@media (max-width: 700px) {
+  html.web .bar { display: grid; grid-template-columns: 1fr auto; }
+  html.web .bar nav { grid-column: 1 / -1; grid-row: 2; margin-left: 0; }
+}
+
+/* Standings, broadcast style: flat tables with a team-colour bar by each rank, condensed numbers,
+   a solid line under the playoff spots and a dashed one under the play-in. Brackets get the same bars. */
+.seg { border-radius: 8px; }
+.seg button { border-radius: 6px; }
+.conf-grid .table-wrap, .group { box-shadow: none; border-radius: 8px; }
+.conf-grid tbody tr td, .group tbody tr td { border-radius: 0; }
+.conf-grid tbody tr + tr td, .group tbody tr + tr td { border-top: 1px solid var(--line); }
+.conf-grid td, .group td { font-family: var(--num); font-size: 15px; }
+.conf-grid td:nth-child(2), .group td:nth-child(2) { font-family: var(--font); font-size: 13px; }
+.conf-grid td.rank, .group td.rank { box-shadow: inset 4px 0 0 var(--ink); padding-left: 12px; font-family: var(--num); font-size: 16px; font-weight: 700; color: var(--fg); }
+.conf-grid tr.pi td.rank { color: var(--muted); }
+.conf-grid tr:not(.po):not(.pi) td { color: var(--muted); }
+.conf-grid tr:not(.po):not(.pi) td.rank { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--ink) 35%, var(--surface)); }
+.cutoff td { box-shadow: none; border-bottom: 2px solid var(--fg); }
+.cutoff td.rank { box-shadow: inset 4px 0 0 var(--ink); }
+.cutoff.out td { border-bottom: 2px dashed var(--muted); }
+.legend.key { display: flex; gap: 16px; font-weight: 700; }
+.legend.key span::before { content: ""; display: inline-block; width: 18px; margin-right: 6px; vertical-align: 3px; border-top: 2px solid var(--fg); }
+.legend.key .k-pi::before { border-top: 2px dashed var(--muted); }
+.group h4 { font-size: 11px; }
+.group .pill { border-radius: 4px; }
+.mini { box-shadow: none; border-radius: 6px; }
+.mini.big { border-radius: 8px; }
+.bcol.center .mini { box-shadow: inset 0 0 0 2px var(--accent); }
+.mr2 { box-shadow: inset 2px 0 0 var(--ink, transparent); padding-left: 3px; gap: 3px; }
+.mr2 > span:not(.dot) { text-overflow: clip; }
+.mr2.tbd { box-shadow: none; }
+.mr2 b, .br b { font-family: var(--num); font-weight: 700; }
+.mr2 b { font-size: 14px; }
+.br { box-shadow: inset 3px 0 0 var(--ink, transparent); padding-left: 7px; }
+.br.tbd { box-shadow: none; }
+.br b { font-size: 18px; }
+.mr2.win, .mr2.win b, .br.win, .br.win b { color: var(--fg); font-weight: 800; }
+.playin-grid > div { grid-template-columns: repeat(3, 108px); }
