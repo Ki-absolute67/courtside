@@ -542,10 +542,14 @@ async function showLeaders() {
 
 /* ---------- Game ---------- */
 const COMPARE = [
-  ["fieldGoalPct", "Field goal %", true], ["threePointFieldGoalPct", "3-point %", true], ["freeThrowPct", "Free throw %", true],
-  ["totalRebounds", "Rebounds"], ["assists", "Assists"], ["steals", "Steals"], ["blocks", "Blocks"],
-  ["totalTurnovers", "Turnovers", false, true], ["pointsInPaint", "Points in paint"], ["fastBreakPoints", "Fast break points"],
+  ["fieldGoalPct", "FG%", true], ["threePointFieldGoalPct", "3P%", true], ["freeThrowPct", "FT%", true],
+  ["totalRebounds", "REB"], ["assists", "AST"], ["steals", "STL"], ["blocks", "BLK"],
+  ["totalTurnovers", "TO", false, true], ["pointsInPaint", "Paint"], ["fastBreakPoints", "Fast break"],
 ];
+// A team colour dark enough to carry white text: ESPN's main colour, else its alternate, else charcoal.
+const luma = h => { const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const teamInk = t => { for (const c of [t.color, t.alternateColor]) if (/^[0-9a-f]{6}$/i.test(c || "") && luma(c) < 0.5) return "#" + c; return "#2b2724"; };
+const periodName = i => i < 4 ? String(i + 1) : i === 4 ? "OT" : `${i - 3}OT`;
 // Spots on a half court, as fractions of its width and of its depth from the baseline (matches the classic 1–5 diagram).
 const SPOTS = { 1: [0.40, 0.73], 2: [0.79, 0.60], 3: [0.16, 0.19], 4: [0.82, 0.22], 5: [0.34, 0.36] };
 const POS_SLOTS = { PG: [1], SG: [2], SF: [3], PF: [4], C: [5], G: [1, 2], F: [3, 4], "G-F": [2, 3], "F-G": [3, 2], "F-C": [4, 5], "C-F": [5, 4] };
@@ -574,9 +578,12 @@ async function showGame(id) {
     const hasCourt = sides.every(s => s.five.length === 5);
 
     const stateText = live ? `<span class="live">${esc(st.shortDetail)}</span>` : esc(st.state === "pre" ? new Date(data.header.competitions[0].date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : st.shortDetail);
+    const inks = sides.map(s => teamInk(s.t));
+    const lines = sides.map(s => s.c.linescores || []);
+    const periods = Math.max(...lines.map(l => l.length));
     main.innerHTML = `
       <div class="toolbar">${backBtn()}</div>
-      <section class="game-hero">
+      <section class="game-hero" style="--away:${inks[0]};--home:${inks[1]}">
         ${sides.map((s, i) => `
           <button class="gh-team ${i ? "right" : ""}" data-team="${esc(s.t.id)}">
             <img src="${esc(s.t.logos?.[0]?.href)}" alt="">
@@ -588,9 +595,14 @@ async function showGame(id) {
           </div>` : ""}`).join("")}
       </section>
 
+      ${periods ? `<div class="table-wrap flat"><table class="linescore">
+        <thead><tr><th></th>${lines[0].map((_, i) => `<th>${periodName(i)}</th>`).join("")}<th>T</th></tr></thead>
+        <tbody>${sides.map((s, i) => `<tr><td><i style="background:${inks[i]}"></i>${esc(s.t.abbreviation)}</td>${Array.from({ length: periods }, (_, p) => `<td>${esc(lines[i][p]?.displayValue ?? "")}</td>`).join("")}<td class="tot">${esc(s.c.score)}</td></tr>`).join("")}</tbody>
+      </table></div>` : ""}
+
       ${st.state !== "pre" && sides[0].teamStats.length ? `
         <h3>Team stats</h3>
-        <section class="compare">${COMPARE.map(([key, label, pct, lowerIsBetter]) => compareRow(sides, key, label, pct, lowerIsBetter)).join("")}</section>` : ""}
+        <section class="compare" style="--away:${inks[0]};--home:${inks[1]}">${COMPARE.map(([key, label, pct, lowerIsBetter]) => compareRow(sides, key, label, pct, lowerIsBetter)).join("")}</section>` : ""}
 
       ${hasCourt ? `
         <h3>${lineupLabel}</h3>
@@ -603,12 +615,11 @@ async function showGame(id) {
               <img src="${esc(a.athlete.headshot?.href)}" alt=""><span>${esc(a.athlete.shortName || a.athlete.displayName)}${a.stats?.length ? ` <b>${esc(a.stats[s.keys.indexOf("points")])}</b>` : ""}</span></button>`;
           }).join("")).join("")}
           <span class="court-tag top">${esc(sides[0].t.abbreviation)}</span><span class="court-tag bottom">${esc(sides[1].t.abbreviation)}</span>
-        </section>` : st.state === "pre" ? `<p class="status">Lineups and the court view appear once the game tips off.</p>` : ""}
+        </section>` : st.state === "pre" ? `<p class="status">Lineups at tip-off.</p>` : ""}
 
       ${sides[0].athletes.length ? `
         <h3>Box score</h3>
-        <section class="benches">${sides.map(s => benchList(s, live)).join("")}</section>` : ""}
-      ${live ? `<p class="legend">Updates every 30 seconds.</p>` : ""}`;
+        ${sides.map((s, i) => boxScore(s, live, inks[i])).join("")}` : ""}`;
     wireLinks(main);
     if (live) gameTimer = setTimeout(() => { if (here[0] === "game" && here[1] === id) showGame(id); }, 30000);
   } catch (e) { main.innerHTML = `<div class="toolbar">${backBtn()}</div>${failed(e)}`; wireLinks(main); }
@@ -669,21 +680,36 @@ function compareRow(sides, key, label, pct, lowerIsBetter) {
   </div>`;
 }
 
-// Each team's players with their line: starters first, then the bench. During a live game a dot marks who is on court.
-function benchList(s, live) {
+// Box score, one table per team: starters, then the bench. Team highs in points, rebounds and
+// assists are bold; during a live game a dot marks the five on court.
+const BOX = [["minutes", "MIN"], ["points", "PTS"], ["rebounds", "REB"], ["assists", "AST"], ["steals", "STL"], ["blocks", "BLK"],
+  ["fieldGoalsMade-fieldGoalsAttempted", "FG"], ["threePointFieldGoalsMade-threePointFieldGoalsAttempted", "3PT"],
+  ["freeThrowsMade-freeThrowsAttempted", "FT"], ["turnovers", "TO"], ["plusMinus", "+/-"]];
+function boxScore(s, live, ink) {
   const onIds = new Set(live ? s.five.map(o => o.a.athlete.id) : []);
-  const k = name => s.keys.indexOf(name);
-  const row = a => `<button class="bench-row" data-player="${esc(a.athlete.id)}">
-      <img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy">
-      <span class="bn"><span>${onIds.has(a.athlete.id) ? `<span class="oc-dot" title="On court"></span>` : ""}${esc(a.athlete.displayName)}</span><small>${esc([a.athlete.jersey && "#" + a.athlete.jersey, a.athlete.position?.abbreviation].filter(Boolean).join(" · "))}</small></span>
-      ${a.didNotPlay || !a.stats?.length ? `<span class="dnp">${esc(a.reason ? "DNP" : "—")}</span>` : `<span class="bs"><span><b>${esc(a.stats[k("points")])}</b> PTS · ${esc(a.stats[k("rebounds")])} REB · ${esc(a.stats[k("assists")])} AST</span><small>${esc(a.stats[k("minutes")])} MIN · ${esc(a.stats[k("fieldGoalsMade-fieldGoalsAttempted")] || "")} FG</small></span>`}
-    </button>`;
-  const starters = s.athletes.filter(a => a.starter), bench = s.athletes.filter(a => !a.starter);
-  return `<div class="bench">
-    <div class="bench-head"><img src="${esc(s.t.logos?.[0]?.href)}" alt="">${esc(s.t.shortDisplayName || s.t.name)}</div>
-    ${starters.length ? `<div class="bench-sub">Starters</div>${starters.map(row).join("")}` : ""}
-    <div class="bench-sub">Bench</div>
-    ${bench.map(row).join("") || `<p class="muted">No bench players listed.</p>`}
+  const col = BOX.map(([key]) => s.keys.indexOf(key));
+  const played = s.athletes.filter(a => a.stats?.length && !a.didNotPlay);
+  const high = Object.fromEntries(["points", "rebounds", "assists"].map(key => {
+    const i = s.keys.indexOf(key);
+    return [key, Math.max(0, ...played.map(a => +a.stats[i] || 0))];
+  }));
+  const cell = (a, j) => {
+    const v = a.stats[col[j]] ?? "";
+    const key = BOX[j][0];
+    const top = high[key] && +v === high[key];
+    return `<td class="${j === 1 ? "pts" : ""}${top ? " top" : ""}">${esc(v)}</td>`;
+  };
+  const row = a => `<tr data-player="${esc(a.athlete.id)}">
+      <td class="pl"><img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy"><span class="hl">${onIds.has(a.athlete.id) ? `<span class="oc-dot" title="On court"></span>` : ""}${esc(a.athlete.shortName || a.athlete.displayName)}</span><small>${esc(a.athlete.position?.abbreviation || "")}</small></td>
+      ${a.didNotPlay || !a.stats?.length ? `<td colspan="${BOX.length}" class="dnp-row">DNP${a.reason ? ` · ${esc(a.reason.toLowerCase())}` : ""}</td>` : BOX.map((_, j) => cell(a, j)).join("")}
+    </tr>`;
+  const group = (label, list) => list.length ? `<tr class="grp"><td colspan="${BOX.length + 1}">${label}</td></tr>${list.map(row).join("")}` : "";
+  return `<div class="box" style="--ink:${ink}">
+    <button class="box-head" data-team="${esc(s.t.id)}"><img src="${esc(s.t.logos?.[0]?.href)}" alt="">${esc(s.t.displayName)}</button>
+    <div class="table-wrap flat"><table>
+      <thead><tr><th class="left">Player</th>${BOX.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
+      <tbody>${group("Starters", s.athletes.filter(a => a.starter))}${group("Bench", s.athletes.filter(a => !a.starter))}</tbody>
+    </table></div>
   </div>`;
 }
 

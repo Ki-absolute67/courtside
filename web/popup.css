@@ -14,6 +14,7 @@
   --shadow: 0 1px 2px rgb(29 26 23 / .04), 0 8px 24px rgb(29 26 23 / .06);
   --radius: 20px;
   --font: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --num: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -402,3 +403,68 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
   html.web .mirror-wrap > .mirror { width: max-content; margin: 0 auto; }
 }
 .on-court span b { color: var(--accent); margin-left: 3px; }
+
+/* Game page, broadcast style: the header in both teams' colours, condensed numbers, flat tables. */
+.game-hero { background: linear-gradient(100deg, var(--away) 0 50%, var(--home) 50% 100%); color: #fff; box-shadow: none; border-radius: 10px; padding: 20px 18px; margin-bottom: 10px; }
+.game-hero .gh-name small { color: rgb(255 255 255 / .7); }
+.game-hero .gh-team:hover .gh-name { color: #fff; text-decoration: underline; }
+.game-hero .gh-team img { filter: drop-shadow(0 2px 6px rgb(0 0 0 / .35)); }
+.game-hero .gh-nums { font-family: var(--num); font-weight: 700; font-size: 64px; letter-spacing: 0; gap: 12px; }
+.game-hero .gh-nums .dim { color: rgb(255 255 255 / .5); }
+.game-hero .gh-dash { color: rgb(255 255 255 / .5); font-size: 28px; }
+.game-hero .gh-state { color: #fff; font-family: var(--num); font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; background: rgb(0 0 0 / .28); border-radius: 4px; padding: 2px 10px; display: inline-block; }
+.game-hero .live { color: #fff; }
+.game-hero .live::before { background: #ff3b30; }
+.table-wrap.flat { box-shadow: none; border-radius: 8px; padding: 2px 4px; margin-bottom: 20px; }
+.flat tbody tr td { border-radius: 0; border-top: 1px solid var(--line); }
+.linescore td, .linescore th { font-family: var(--num); font-size: 16px; padding: 6px 10px; }
+.linescore th { font-size: 13px; }
+.linescore td:first-child { font-family: var(--font); font-weight: 800; font-size: 13px; }
+.linescore td i { display: inline-block; width: 4px; height: 14px; border-radius: 2px; margin-right: 8px; vertical-align: -2px; }
+.linescore .tot { font-weight: 700; font-size: 18px; color: var(--fg); }
+.compare { box-shadow: none; border-radius: 8px; gap: 8px; }
+.cmp { grid-template-columns: 52px 1fr 84px 1fr 52px; }
+.cv { font-family: var(--num); font-size: 18px; font-weight: 600; }
+.cv.win { font-weight: 700; }
+.cl { font-size: 12px; font-weight: 800; }
+.cbar { height: 6px; border-radius: 2px; }
+.cbar i { border-radius: 2px; opacity: .3; }
+.cbar.left i { background: var(--away); }
+.cbar:not(.left) i { background: var(--home); }
+.cbar i.win { opacity: 1; }
+.cbar.left i.win { background: var(--away); }
+.cbar:not(.left) i.win { background: var(--home); }
+.court { border-radius: 10px; }
+.box { margin-bottom: 4px; }
+.box-head { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-left: 4px solid var(--ink); padding: 2px 0 2px 10px; margin: 0 0 8px; font-weight: 800; font-size: 15px; cursor: pointer; }
+.box-head:hover { color: var(--accent); }
+.box-head img { width: 22px; height: 22px; object-fit: contain; }
+.box td { font-family: var(--num); font-size: 15px; padding: 6px 7px; }
+.box th { padding: 7px 7px; }
+.box td.pl { font-family: var(--font); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.box td.pl img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; object-position: top; background: var(--surface-2); flex: none; }
+.box td.pl small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.box td.pts { font-weight: 700; color: var(--fg); }
+.box td.top { font-weight: 700; color: var(--accent); }
+.box tr.grp td { font-family: var(--font); font-size: 11px; font-weight: 800; color: var(--muted); padding: 10px 7px 4px; text-align: left; border-top: 0; }
+.box tr.grp:hover td { background: none; }
+.box .dnp-row { font-family: var(--font); font-size: 11px; font-weight: 700; color: var(--muted); text-align: left; }
+@media (max-width: 700px) {
+  html.web .game-hero { padding: 16px 10px; gap: 6px; }
+  html.web .game-hero .gh-nums { font-size: 46px; gap: 8px; }
+  html.web .game-hero .gh-team img { width: 46px; height: 46px; }
+  html.web .gh-name { font-size: 14px; }
+}
+/* Header colours blend into each other; each box score is headed by a band in its team's colour. */
+.game-hero { background: linear-gradient(90deg, var(--away) 0%, var(--away) 30%, var(--home) 70%, var(--home) 100%); }
+.box { --tint: color-mix(in srgb, var(--ink) 70%, var(--fg)); margin-bottom: 18px; }
+.box-head { width: 100%; margin: 0; border: 0; border-radius: 8px 8px 0 0; background: var(--ink); color: #fff; padding: 10px 14px; }
+.box-head:hover { color: #fff; filter: brightness(1.1); }
+.box-head img { filter: drop-shadow(0 1px 3px rgb(0 0 0 / .35)); }
+.box .table-wrap.flat { border-radius: 0 0 8px 8px; margin-bottom: 0; border-top: 3px solid var(--ink); }
+.box th { color: var(--tint); }
+.box td.top { color: var(--tint); font-weight: 800; }
+.box tr.grp td { color: var(--tint); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.box tr.grp:hover td { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.box tbody tr[data-player]:hover td { background: color-mix(in srgb, var(--ink) 7%, var(--surface)); }
+.box .oc-dot { background: var(--tint); }
