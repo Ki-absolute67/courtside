@@ -600,14 +600,14 @@ async function showGame(id) {
             const [x, y] = SPOTS[slot];
             const top = s.ha === "away" ? y * 50 : 100 - y * 50;
             return `<button class="on-court" data-player="${esc(a.athlete.id)}" style="left:${(x * 100).toFixed(1)}%;top:${top.toFixed(1)}%;--ring:#${esc(s.t.color || "777")}">
-              <img src="${esc(a.athlete.headshot?.href)}" alt=""><span>${esc(a.athlete.shortName || a.athlete.displayName)}</span></button>`;
+              <img src="${esc(a.athlete.headshot?.href)}" alt=""><span>${esc(a.athlete.shortName || a.athlete.displayName)}${a.stats?.length ? ` <b>${esc(a.stats[s.keys.indexOf("points")])}</b>` : ""}</span></button>`;
           }).join("")).join("")}
           <span class="court-tag top">${esc(sides[0].t.abbreviation)}</span><span class="court-tag bottom">${esc(sides[1].t.abbreviation)}</span>
         </section>` : st.state === "pre" ? `<p class="status">Lineups and the court view appear once the game tips off.</p>` : ""}
 
       ${sides[0].athletes.length ? `
-        <h3>Bench</h3>
-        <section class="benches">${sides.map(s => benchList(s)).join("")}</section>` : ""}
+        <h3>Box score</h3>
+        <section class="benches">${sides.map(s => benchList(s, live)).join("")}</section>` : ""}
       ${live ? `<p class="legend">Updates every 30 seconds.</p>` : ""}`;
     wireLinks(main);
     if (live) gameTimer = setTimeout(() => { if (here[0] === "game" && here[1] === id) showGame(id); }, 30000);
@@ -669,17 +669,21 @@ function compareRow(sides, key, label, pct, lowerIsBetter) {
   </div>`;
 }
 
-function benchList(s) {
-  const onIds = new Set(s.five.map(o => o.a.athlete.id));
+// Each team's players with their line: starters first, then the bench. During a live game a dot marks who is on court.
+function benchList(s, live) {
+  const onIds = new Set(live ? s.five.map(o => o.a.athlete.id) : []);
   const k = name => s.keys.indexOf(name);
-  const bench = s.athletes.filter(a => !onIds.has(a.athlete.id));
+  const row = a => `<button class="bench-row" data-player="${esc(a.athlete.id)}">
+      <img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy">
+      <span class="bn"><span>${onIds.has(a.athlete.id) ? `<span class="oc-dot" title="On court"></span>` : ""}${esc(a.athlete.displayName)}</span><small>${esc([a.athlete.jersey && "#" + a.athlete.jersey, a.athlete.position?.abbreviation].filter(Boolean).join(" · "))}</small></span>
+      ${a.didNotPlay || !a.stats?.length ? `<span class="dnp">${esc(a.reason ? "DNP" : "—")}</span>` : `<span class="bs"><span><b>${esc(a.stats[k("points")])}</b> PTS · ${esc(a.stats[k("rebounds")])} REB · ${esc(a.stats[k("assists")])} AST</span><small>${esc(a.stats[k("minutes")])} MIN · ${esc(a.stats[k("fieldGoalsMade-fieldGoalsAttempted")] || "")} FG</small></span>`}
+    </button>`;
+  const starters = s.athletes.filter(a => a.starter), bench = s.athletes.filter(a => !a.starter);
   return `<div class="bench">
     <div class="bench-head"><img src="${esc(s.t.logos?.[0]?.href)}" alt="">${esc(s.t.shortDisplayName || s.t.name)}</div>
-    ${bench.map(a => `<button class="bench-row" data-player="${esc(a.athlete.id)}">
-      <img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy">
-      <span class="bn">${esc(a.athlete.displayName)}<small>${esc([a.athlete.jersey && "#" + a.athlete.jersey, a.athlete.position?.abbreviation].filter(Boolean).join(" · "))}</small></span>
-      ${a.didNotPlay || !a.stats?.length ? `<span class="dnp">${esc(a.reason ? "DNP" : "—")}</span>` : `<span class="bs"><span><b>${esc(a.stats[k("points")])}</b> PTS · ${esc(a.stats[k("rebounds")])} REB · ${esc(a.stats[k("assists")])} AST</span><small>${esc(a.stats[k("minutes")])} MIN</small></span>`}
-    </button>`).join("") || `<p class="muted">No bench players listed.</p>`}
+    ${starters.length ? `<div class="bench-sub">Starters</div>${starters.map(row).join("")}` : ""}
+    <div class="bench-sub">Bench</div>
+    ${bench.map(row).join("") || `<p class="muted">No bench players listed.</p>`}
   </div>`;
 }
 
