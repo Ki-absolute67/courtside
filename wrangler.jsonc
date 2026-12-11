@@ -1,0 +1,10 @@
+// Cloudflare Workers settings for the website. Cloudflare runs `sh build-web.sh`, then
+// `npx wrangler deploy`, which uploads the web/ folder as a static site.
+{
+  "name": "courtside",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./web",
+    "not_found_handling": "single-page-application"
+  }
+}
