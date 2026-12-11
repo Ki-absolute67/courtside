@@ -2,6 +2,8 @@
 
 Live NBA scores, standings, the NBA Cup and playoff brackets, your teams' schedules and players, and league leaders. Data comes from ESPN's public NBA feeds. Unofficial: not affiliated with the NBA or ESPN.
 
+网站 · Website: **https://courtsidestats.net**
+
 ## Windows 下载 · Download for Windows
 
 到 **[Releases](../../releases/latest)** 页面下载：
@@ -19,7 +21,7 @@ Live NBA scores, standings, the NBA Cup and playoff brackets, your teams' schedu
 |---|---|
 | `extension/` | The Chrome / Edge extension. Its popup is also the Windows app's window, so the screens live here once. |
 | `desktop/` | The Windows app (Tauri), which wraps `extension/` with a tray icon, notifications and auto-update. |
-| `web/` | The website (installable PWA), built from the extension screens. Run `./build-web.sh`, then drag `web/` (or `releases/Courtside-website.zip`) onto the Netlify Deploys page. `index.src.html` is the template; `popup.js`/`popup.css` here are copies. |
+| `web/` | The website (installable PWA), built from the extension screens. Run `./build-web.sh`, and push: Cloudflare (Workers, see `wrangler.jsonc`) rebuilds courtsidestats.net from GitHub automatically. `index.src.html` is the template; `popup.js`/`popup.css` here are copies. |
 | `guide/` | Install guide for the extension. |
 | `.github/workflows/` | Builds and publishes the Windows app. |
 
