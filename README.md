@@ -19,7 +19,7 @@ Live NBA scores, standings, the NBA Cup and playoff brackets, your teams' schedu
 |---|---|
 | `extension/` | The Chrome / Edge extension. Its popup is also the Windows app's window, so the screens live here once. |
 | `desktop/` | The Windows app (Tauri), which wraps `extension/` with a tray icon, notifications and auto-update. |
-| `web/` | The original web version (installable PWA). To update the Netlify site, drag this folder onto its Deploys page. |
+| `web/` | The website (installable PWA), built from the extension screens. Run `./build-web.sh`, then drag `web/` (or `releases/Courtside-website.zip`) onto the Netlify Deploys page. `index.src.html` is the template; `popup.js`/`popup.css` here are copies. |
 | `guide/` | Install guide for the extension. |
 | `.github/workflows/` | Builds and publishes the Windows app. |
 

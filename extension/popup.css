@@ -104,7 +104,7 @@ tbody tr:hover td.col-on { background: color-mix(in srgb, var(--accent) 22%, var
 .hl { font-weight: 800; color: var(--fg); }
 .cutoff td { box-shadow: inset 0 -2px 0 var(--surface-2); }
 .w { color: var(--win); font-weight: 700; } .l { color: var(--loss); font-weight: 700; }
-.conf-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.conf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .legend { font-size: 12px; color: var(--muted); margin: 12px 4px 0; }
 
 /* Teams */
@@ -353,19 +353,22 @@ tr.career td { font-weight: 800; background: var(--bg); }
 footer { padding: 0 24px 18px; display: flex; justify-content: space-between; gap: 12px; font-size: 11px; font-weight: 600; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
-/* Desktop app (Windows): the window can be resized, so drop the popup's fixed 760px size, keep content
-   in a centred column, and let card grids add columns as the window gets wider. desktop.js sets the class. */
-html.desktop, html.desktop body { width: auto; }
-html.desktop body { max-height: none; min-width: 740px; }
-html.desktop .bar, html.desktop main, html.desktop footer { max-width: 1180px; margin-left: auto; margin-right: auto; }
-html.desktop .games { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-html.desktop .team-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+/* Desktop app and website: the window can be resized, so drop the popup's fixed 760px size, keep content
+   in a centred column, and let card grids add columns as the window gets wider. desktop.js (and the
+   website's index.html) set the class. */
+html.wide, html.wide body { width: auto; }
+html.wide body { max-height: none; min-width: 740px; }
+html.web body { min-width: 0; }
+html.web footer a { display: none; }
+html.wide .bar, html.wide main, html.wide footer { max-width: 1180px; margin-left: auto; margin-right: auto; }
+html.wide .games { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+html.wide .team-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 @media (min-width: 1000px) {
   /* Wide windows: brackets and the court scale up evenly to use the room. */
-  html.desktop .mirror-wrap { zoom: 1.2; }
-  html.desktop .mirror-wrap.cup { zoom: 1.35; }
-  html.desktop .mirror.conf-view { zoom: 1.2; }
-  html.desktop .court { width: 600px; }
+  html.wide .mirror-wrap { zoom: 1.2; }
+  html.wide .mirror-wrap.cup { zoom: 1.35; }
+  html.wide .mirror.conf-view { zoom: 1.2; }
+  html.wide .court { width: 600px; }
 }
 
 /* Traded seasons: one merged row, team route in small type, per-team split on click. */
@@ -374,3 +377,24 @@ tr.traded small { font-size: 0.82em; letter-spacing: 0.01em; white-space: nowrap
 tr.traded .caret { display: inline-block; margin-left: 5px; font-size: 0.75em; color: var(--muted, #888); transition: transform .15s; }
 tr.traded.open .caret { transform: rotate(90deg); }
 tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; padding-bottom: 4px; }
+
+/* Website on phones: everything in one column; wide brackets scroll sideways instead of shrinking. */
+@media (max-width: 700px) {
+  html.web .bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+  html.web nav { overflow-x: auto; scrollbar-width: none; }
+  html.web nav button { flex: 1; padding: 7px 10px; white-space: nowrap; }
+  html.web main { padding: 4px 12px 16px; }
+  html.web footer { padding: 0 14px 18px; }
+  html.web h2 { font-size: 24px; }
+  html.web .games { grid-template-columns: minmax(0, 1fr); }
+  html.web .team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.web .tiles { grid-template-columns: repeat(2, 1fr); }
+  html.web .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.web main > * { min-width: 0; }
+  html.web .groups, html.web .playin-grid { grid-template-columns: minmax(0, 1fr); }
+  html.web .playin-grid > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.web .playin-row { justify-content: start; overflow-x: auto; }
+  html.web .profile { grid-template-columns: 1fr; justify-items: start; padding: 16px; }
+  html.web .mirror-wrap, html.web .mirror.conf-view { max-width: none; overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+  html.web .mirror-wrap > .mirror { width: max-content; margin: 0 auto; }
+}

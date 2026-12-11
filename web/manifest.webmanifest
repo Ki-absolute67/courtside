@@ -1,7 +1,7 @@
 {
   "name": "Courtside NBA Stats",
   "short_name": "Courtside",
-  "description": "Live NBA scores, standings, league leaders and player stats.",
+  "description": "Live NBA scores, standings, playoff and NBA Cup brackets, league leaders and player stats.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
