@@ -493,3 +493,67 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
   .team-line { border-left-color: color-mix(in srgb, var(--ink) 72%, #fff); }
   .team-line.lost { border-left-color: color-mix(in srgb, var(--ink) 40%, var(--surface-2)); }
 }
+
+/* Team pages (and My Team) take the team's colour: a header band, flat tiles, and tabs,
+   sorted columns and highlights in the team colour instead of the app's orange. */
+.team-view { --tint: color-mix(in srgb, var(--ink) 70%, var(--fg)); }
+.team-view .team-hero { grid-template-columns: auto 1fr auto; background: linear-gradient(110deg, var(--ink) 0%, var(--ink) 55%, color-mix(in srgb, var(--ink) 62%, #000) 100%); color: #fff; box-shadow: none; border-radius: 10px; padding: 20px 22px; margin-bottom: 10px; }
+.team-view .team-hero img { filter: drop-shadow(0 2px 8px rgb(0 0 0 / .35)); }
+.team-view .team-hero h2 { color: #fff; }
+.team-view .th-sub { color: rgb(255 255 255 / .75); font-weight: 700; font-size: 13px; }
+.team-view .team-hero .facts span { background: rgb(0 0 0 / .22); color: rgb(255 255 255 / .75); border-radius: 4px; }
+.team-view .team-hero .facts b { color: #fff; }
+.th-rec { display: grid; justify-items: end; line-height: 1; }
+.th-rec b { font-family: var(--num); font-size: 52px; font-weight: 700; }
+.th-rec small { font-family: var(--num); font-size: 14px; font-weight: 600; letter-spacing: .06em; color: rgb(255 255 255 / .75); margin-top: 4px; }
+.team-view .tiles { gap: 8px; margin-bottom: 10px; }
+.team-view .tile { box-shadow: none; border-radius: 8px; border-top: 3px solid var(--ink); padding: 10px 14px; }
+.team-view .tile .v { font-family: var(--num); font-size: 30px; font-weight: 700; letter-spacing: 0; }
+.team-view .tile .k { font-size: 11px; font-weight: 800; }
+.team-view .coach { box-shadow: none; border-radius: 8px; }
+.team-view .coach-badge { background: var(--ink); color: #fff; border-radius: 6px; }
+.team-view .strip-card { box-shadow: none; border-radius: 8px; }
+.team-view .strip-card:hover { transform: none; }
+.team-view .strip-card.in { box-shadow: inset 0 3px 0 #ff3b30; }
+.team-view .sc-res { font-family: var(--num); font-size: 16px; font-weight: 700; }
+.team-view .res { border-radius: 4px; font-family: var(--font); }
+.team-view .seg { border-radius: 8px; }
+.team-view .seg button { border-radius: 6px; }
+.team-view .seg button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.team-view .months button { box-shadow: none; border-radius: 8px; }
+.team-view .months button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.team-view .table-wrap { box-shadow: none; border-radius: 8px; }
+.team-view tbody tr td { border-radius: 0; }
+.team-view tbody tr + tr td { border-top: 1px solid var(--line); }
+.team-view td { font-family: var(--num); font-size: 15px; }
+.team-view td:first-child, .team-view .sched td { font-family: var(--font); font-size: 13px; }
+.team-view th.sorted { color: #fff; background: var(--ink); border-radius: 6px 6px 0 0; }
+.team-view td.col-on { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); color: var(--tint); font-size: 16px; }
+.team-view tbody tr:hover td.col-on { background: color-mix(in srgb, var(--ink) 18%, var(--surface)); }
+.team-view .sched .big { font-family: var(--num); font-size: 19px; font-weight: 700; letter-spacing: 0; }
+.team-view .pill.home { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--tint); }
+.team-view .pill { border-radius: 4px; }
+.team-view .today-line span { color: var(--tint); }
+.team-view .today-line span::after { background: var(--tint); }
+.team-view .facts.sched-sum span { border-radius: 4px; }
+.fav-switch { border-radius: 8px; }
+.fav-switch button { border-radius: 6px; }
+@media (max-width: 700px) {
+  html.web .team-view .team-hero { gap: 12px; padding: 16px 14px; }
+  html.web .team-view .team-hero img { width: 56px; height: 56px; }
+  html.web .th-rec b { font-size: 34px; }
+  html.web .team-view .team-hero h2 { font-size: 20px; }
+  html.web .team-view .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html.web .team-view .tile { padding: 8px 10px; }
+  html.web .team-view .tile .v { font-size: 22px; }
+}
+@media (prefers-color-scheme: dark) {
+  .team-view { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+  .team-view .tile { border-top-color: color-mix(in srgb, var(--ink) 72%, #fff); }
+  .box { --tint: color-mix(in srgb, var(--ink) 45%, var(--fg)); }
+}
+.team-view .coach-facts span { border-radius: 4px; }
+@media (max-width: 700px) {
+  html.web .coach { grid-template-columns: auto 1fr; }
+  html.web .coach-facts { grid-column: 1 / -1; justify-content: flex-start; }
+}

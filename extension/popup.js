@@ -782,7 +782,7 @@ function showPicker(favs, standings) {
       ${favs.length ? `<button class="btn" id="cancelPick">Cancel</button>` : ""}
       <button class="btn primary" id="savePick">Done</button>
     </div>
-    <p class="intro">Tap the teams you follow. Their games, schedule and players show up here, and the toolbar icon tells you when they're playing. You can change this any time.</p>
+    <p class="intro">Pick the teams you follow.</p>
     ${standings.children.map(conf => `
       <section class="conf">
         <h3>${esc(conf.name)}</h3>
@@ -899,28 +899,31 @@ async function renderTeam(id, root) {
     const upcoming = games.filter(g => g.state !== "post");
     const strip = [...played.slice(-3), ...upcoming.slice(0, 3)];
 
+    // The whole page takes the team's colour: header band, tabs, table highlights.
+    root.classList.add("team-view");
+    root.style.setProperty("--ink", teamInk(roster.team || schedule.team || t));
     root.innerHTML = `
       <section class="team-hero">
         <img src="${esc(t.logos?.[0]?.href)}" alt="">
         <div>
           <h2>${esc(t.displayName)}</h2>
-          <div class="muted">${esc(ordinal(seed))} in the ${esc(conf.name)}</div>
+          <div class="th-sub">${esc(ordinal(seed))} in the ${esc(conf.name)}</div>
           <div class="facts">
             <span>Home <b>${esc(stat(entry, "Home")?.displayValue)}</b></span>
             <span>Road <b>${esc(stat(entry, "Road")?.displayValue)}</b></span>
-            <span>Last 10 <b>${esc(stat(entry, "Last Ten Games")?.displayValue)}</b></span>
             <span>Streak <b>${esc(stat(entry, "streak")?.displayValue)}</b></span>
           </div>
         </div>
+        <div class="th-rec"><b>${esc(stat(entry, "overall")?.displayValue)}</b><small>${esc(conf.abbreviation || "")} #${seed}</small></div>
       </section>
-      ${coachCard(roster.coach?.[0])}
       <div class="tiles">
-        <div class="tile"><div class="v">${esc(stat(entry, "overall")?.displayValue)}</div><div class="k">Record</div></div>
-        <div class="tile"><div class="v">${esc(stat(entry, "avgPointsFor")?.displayValue)}</div><div class="k">Points per game</div></div>
-        <div class="tile"><div class="v">${esc(stat(entry, "avgPointsAgainst")?.displayValue)}</div><div class="k">Allowed per game</div></div>
-        <div class="tile"><div class="v ${diff >= 0 ? "w" : "l"}">${diff > 0 ? "+" : ""}${diff.toFixed(1)}</div><div class="k">Point differential</div></div>
+        <div class="tile"><div class="v">${esc(stat(entry, "avgPointsFor")?.displayValue)}</div><div class="k">PPG</div></div>
+        <div class="tile"><div class="v">${esc(stat(entry, "avgPointsAgainst")?.displayValue)}</div><div class="k">Opp PPG</div></div>
+        <div class="tile"><div class="v ${diff >= 0 ? "w" : "l"}">${diff > 0 ? "+" : ""}${diff.toFixed(1)}</div><div class="k">Diff</div></div>
+        <div class="tile"><div class="v">${esc(stat(entry, "Last Ten Games")?.displayValue)}</div><div class="k">Last 10</div></div>
       </div>
-      ${strip.length ? `<h3>Recent and next games</h3><div class="strip">${strip.map(stripCard).join("")}</div>` : ""}
+      ${coachCard(roster.coach?.[0])}
+      ${strip.length ? `<h3>Recent and next</h3><div class="strip">${strip.map(stripCard).join("")}</div>` : ""}
       <div class="seg" role="tablist">
         <button role="tab" data-pane="players" aria-selected="${teamPane === "players"}">Players</button>
         <button role="tab" data-pane="schedule" aria-selected="${teamPane === "schedule"}">Schedule</button>
@@ -1085,8 +1088,7 @@ function drawRoster(pane, players) {
           <span class="sub">${esc([p.jersey && "#" + p.jersey, p.position?.abbreviation].filter(Boolean).join(" · "))}</span></span></div></td>
         ${TEAM_COLS.map(([k]) => `<td class="${k === teamSort ? "col-on" : ""}">${s ? esc(s[k]) : "–"}</td>`).join("")}
       </tr>`;
-    }).join("")}</tbody></table></div>
-    <p class="legend">Click a column to sort, or a row to open the player.</p>`;
+    }).join("")}</tbody></table></div>`;
   pane.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { teamSort = th.dataset.k; drawRoster(pane, players); });
   wireLinks(pane);
 }
