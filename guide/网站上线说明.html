@@ -107,23 +107,23 @@ footer{color:var(--mute);font-size:13px;padding-bottom:40px}
   <p class="who">你来做 · 需要你点授权</p>
   <ol>
     <li>左边菜单进入 <b>Workers &amp; Pages</b>（在 Compute 下面）→ 点 <b>Create application</b>。</li>
-    <li>切到 <b>Pages</b> 标签，选 <b>Connect to Git</b>（也可能叫 Import an existing Git repository）。<br><span style="color:var(--mute);font-size:14px">如果默认显示的是 Workers，找页面底部 “Looking to deploy Pages? Get started” 一类的链接。</span></li>
+    <li>选 <b>Import a repository</b>（连接 Git 仓库）。Cloudflare 现在默认用 Workers 来发布，我们就用这个。</li>
     <li>选 <b>GitHub</b> → <b>+ Add account</b>，会跳到 GitHub 页面。</li>
     <li>在 GitHub 上选你的账号 <code>Ki-absolute67</code>，选 <b>Only select repositories</b>，只勾选 <code>courtside</code>，再点 <b>Install &amp; Authorize</b>。这样 Cloudflare 只能看到这一个仓库。</li>
-    <li>回到 Cloudflare，选中 <code>courtside</code> 仓库，点 <b>Begin setup</b>。</li>
-    <li>按下面的表格填写，然后点 <b>Save and Deploy</b>：</li>
+    <li>回到 Cloudflare，选中 <code>courtside</code> 仓库，点 <b>Next</b> / <b>Begin setup</b>。</li>
+    <li>按下面的表格填写，然后点 <b>Deploy</b>：</li>
   </ol>
   <div class="kv" id="kv"></div>
-  <div class="note"><b>大约 1 分钟后完成</b>页面上会显示一个以 <code>.pages.dev</code> 结尾的网址，例如 <code>courtside.pages.dev</code>。打开它应该就能看到 Courtside 了。如果名字 courtside 已经被别人用了，Cloudflare 会自动在后面加几个字符，没关系。</div>
+  <div class="note"><b>大约 1～2 分钟后完成</b>会生成一个以 <code>.workers.dev</code> 结尾的网址，例如 <code>courtside.你的子域名.workers.dev</code>。打开它应该就能看到 Courtside 了。Project name 一定要填 <code>courtside</code>，和仓库里的设置一致，否则会构建失败。</div>
 </section>
 
 <section id="s4">
   <h2><span class="n">4</span>把域名绑定到网站</h2>
   <p class="who">你来做</p>
   <ol>
-    <li>在 Workers &amp; Pages 里点进刚建好的 <b>courtside</b> 项目。</li>
-    <li>打开 <b>Custom domains</b> 标签 → <b>Set up a custom domain</b>。</li>
-    <li>输入你买的域名（例如 <code>courtside-stats.app</code>），点 <b>Continue</b> → <b>Activate domain</b>。</li>
+    <li>在 Workers &amp; Pages 里点进刚建好的 <b>courtside</b>。</li>
+    <li>打开 <b>Settings</b> → <b>Domains &amp; Routes</b> → <b>+ Add</b> → <b>Custom domain</b>。</li>
+    <li>输入你买的域名 <code>courtsidestats.net</code>，点 <b>Add domain</b>。</li>
     <li>因为域名就在 Cloudflare 买的，设置会自动完成。一般几分钟内就能用，HTTPS 也会自动配好。</li>
     <li>想让带 <code>www.</code> 的地址也能打开，就重复一次，输入 <code>www.你的域名</code>。</li>
   </ol>
@@ -133,7 +133,7 @@ footer{color:var(--mute);font-size:13px;padding-bottom:40px}
   <h2><span class="n">✓</span>完成后告诉我这两样</h2>
   <p class="who">剩下的我来做</p>
   <ul>
-    <li><code style="background:none;color:inherit">.pages.dev</code> 网址</li>
+    <li><code style="background:none;color:inherit">.workers.dev</code> 网址</li>
     <li>你买的域名</li>
   </ul>
   <p style="margin:12px 0 6px">我会把插件、Windows 版和说明文件里的 “Open full site” 链接改成新网址，并确认网站自动更新没问题。确认新网站正常之后，Netlify 上的旧网站就可以删掉了。</p>
@@ -146,11 +146,10 @@ footer{color:var(--mute);font-size:13px;padding-bottom:40px}
 <script>
 {
   const kv = [
-    ["Project name", "courtside", "会变成 courtside.pages.dev"],
-    ["Production branch", "main", ""],
-    ["Framework preset", "None", "不要选任何框架"],
+    ["Project name", "courtside", ""],
     ["Build command", "sh build-web.sh", ""],
-    ["Build output directory", "web", ""],
+    ["Deploy command", "npx wrangler deploy", ""],
+    ["Preview command", "", "保持默认"],
     ["Root directory", "", "留空，不用填"],
   ];
   document.getElementById("kv").innerHTML = kv.map(([k, v, hint]) =>
