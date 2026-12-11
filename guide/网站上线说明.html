@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courtside 网站上线</title>
+<meta name="claude:search" content="A step-by-step guide in Chinese for buying a domain on Cloudflare and publishing the Courtside NBA stats website with Cloudflare Pages connected to GitHub. Four numbered steps with screenshots-free instructions, settings to copy, and a checklist of what to send back.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ee,#14120f);--card:light-dark(#fff,#1e1b18);--soft:light-dark(#ebe7e1,#2a2622);--ink:light-dark(#1d1a17,#f1ece6);--mute:light-dark(#776f66,#a39a90);--acc:light-dark(#d2561f,#f07a3f);--accs:light-dark(#fbe6db,#3a2417);--warn:light-dark(#b3261e,#f2786f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 Manrope,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc);font-weight:700}
+code{font:700 .92em/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+header{background:var(--ink);color:var(--bg);padding:44px 0 36px}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.02em}.brand span{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 12px;font-weight:800}
+.lede{max-width:60ch;opacity:.82;margin:0}
+.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:30px}
+.track a{display:block;text-decoration:none;color:inherit;background:color-mix(in srgb,var(--bg) 10%,transparent);border-radius:16px;padding:14px}
+.track b{display:block;color:var(--acc);font-size:26px;line-height:1}
+.track small{display:block;font-size:13px;font-weight:700;margin-top:6px}
+.track i{display:block;font-style:normal;font-size:12px;opacity:.65}
+main{padding:28px 0 50px}
+section{background:var(--card);border-radius:22px;padding:24px 24px 18px;margin-bottom:18px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+h2{font-size:24px;letter-spacing:-.02em;margin:0 0 4px;display:flex;gap:12px;align-items:center}
+h2 .n{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;font-size:16px}
+.who{font-size:13px;font-weight:700;color:var(--mute);margin:0 0 14px 46px}
+ol{padding-left:22px;margin:0 0 12px}li{margin:6px 0}
+.note{background:var(--accs);border-radius:14px;padding:12px 16px;margin:14px 0;font-size:15px}
+.note.warn{background:color-mix(in srgb,var(--warn) 14%,var(--card))}
+.note b:first-child{display:block}
+.kv{display:grid;gap:8px;margin:14px 0}
+.kv div{display:grid;grid-template-columns:10em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 8px 8px 14px}
+.kv span{font-size:14px;color:var(--mute);font-weight:700}
+.kv code{background:none;padding:0;font-size:15px}
+.kv em{font-style:normal;font-size:14px;color:var(--mute)}
+button{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:999px;padding:0 14px;min-height:36px;background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.price{display:grid;gap:6px;margin:12px 0}
+.price div{display:grid;grid-template-columns:5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.bar{height:10px;border-radius:999px;background:var(--acc)}
+.price em{font-style:normal;font-weight:800;text-align:right}
+.names{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.names code{font-size:14px}
+.done{background:var(--ink);color:var(--bg)}
+.done .who{color:inherit;opacity:.7}
+.done ul{padding-left:20px;margin:8px 0}
+footer{color:var(--mute);font-size:13px;padding-bottom:40px}
+@media(max-width:600px){.track{grid-template-columns:repeat(2,minmax(0,1fr))}section{padding:20px 16px 14px}.kv div{grid-template-columns:minmax(0,1fr) auto}.kv span{grid-column:1/-1}.who{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">Court<span>side</span></div>
+    <h1>把网站搬到你自己的域名上</h1>
+    <p class="lede">在 Cloudflare 买一个域名，再让 Cloudflare 直接从 GitHub 仓库发布网站。以后代码一推送，网站就自动更新，不用再手动上传。大约 20 分钟，费用只有域名每年十几美元。</p>
+    <nav class="track" aria-label="步骤">
+      <a href="#s1"><b>1</b><small>注册 Cloudflare</small><i>3 分钟</i></a>
+      <a href="#s2"><b>2</b><small>买域名</small><i>5 分钟 · 付款</i></a>
+      <a href="#s3"><b>3</b><small>连接 GitHub</small><i>5 分钟</i></a>
+      <a href="#s4"><b>4</b><small>绑定域名</small><i>3 分钟</i></a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="s1">
+  <h2><span class="n">1</span>注册 Cloudflare 账号</h2>
+  <p class="who">你来做</p>
+  <ol>
+    <li>打开 <a href="https://dash.cloudflare.com/sign-up">dash.cloudflare.com/sign-up</a>，用邮箱和密码注册。</li>
+    <li>去邮箱点验证链接，完成验证。</li>
+    <li>登录后如果问你要做什么、要不要添加网站，可以直接跳过，回到首页。</li>
+  </ol>
+  <div class="note"><b>建议开启两步验证</b>右上角头像 → My Profile → Authentication，开启 Two-factor authentication。这个账号以后管着你的域名，被盗会很麻烦。</div>
+</section>
+
+<section id="s2">
+  <h2><span class="n">2</span>购买域名</h2>
+  <p class="who">你来做 · 需要付款</p>
+  <ol>
+    <li>左边菜单找到 <b>Domain Registration（域名注册）</b> → <b>Register Domains</b>。</li>
+    <li>在搜索框输入想要的名字，点 <b>Search</b>。结果里没有出现的名字，就是已经被别人注册了。</li>
+    <li>选中想要的域名，点 <b>Purchase</b>。</li>
+    <li>年限选 <b>1 年</b> 就行。<b>Auto-renew（自动续费）</b>默认是开的，建议保留，忘记续费的话域名可能被别人抢注。</li>
+    <li>填写联系人信息：姓名、地址、电话、邮箱。<b>要填真实信息</b>，填假的可能导致域名被停用。Cloudflare 默认会在公开查询里隐藏这些信息。</li>
+    <li>选择付款方式（银行卡或 PayPal），勾选同意条款，点 <b>Complete purchase</b>。大约 30 秒完成。</li>
+  </ol>
+  <div class="note warn"><b>一定要验证邮箱</b>买完后会收到一封确认邮件，请点里面的验证链接。如果不验证，域名会被暂停，网站也就打不开了。</div>
+
+  <h3>选名字的小建议</h3>
+  <p style="margin:4px 0">不要用 <b>NBA</b> 这个词，它是注册商标。下面这些名字可以先试试，被占用了就换一个：</p>
+  <div class="names"><code>courtside-stats.app</code><code>mycourtside.app</code><code>courtsidehq.com</code><code>courtsidestats.com</code></div>
+  <p style="margin:12px 0 4px">大致的年费（Cloudflare 按成本价收费，续费不涨价）：</p>
+  <div class="price" id="price"></div>
+  <p style="font-size:13px;color:var(--mute);margin:0 0 6px">价格以购买页面显示为准。</p>
+</section>
+
+<section id="s3">
+  <h2><span class="n">3</span>让 Cloudflare 从 GitHub 发布网站</h2>
+  <p class="who">你来做 · 需要你点授权</p>
+  <ol>
+    <li>左边菜单进入 <b>Workers &amp; Pages</b>（在 Compute 下面）→ 点 <b>Create application</b>。</li>
+    <li>切到 <b>Pages</b> 标签，选 <b>Connect to Git</b>（也可能叫 Import an existing Git repository）。<br><span style="color:var(--mute);font-size:14px">如果默认显示的是 Workers，找页面底部 “Looking to deploy Pages? Get started” 一类的链接。</span></li>
+    <li>选 <b>GitHub</b> → <b>+ Add account</b>，会跳到 GitHub 页面。</li>
+    <li>在 GitHub 上选你的账号 <code>Ki-absolute67</code>，选 <b>Only select repositories</b>，只勾选 <code>courtside</code>，再点 <b>Install &amp; Authorize</b>。这样 Cloudflare 只能看到这一个仓库。</li>
+    <li>回到 Cloudflare，选中 <code>courtside</code> 仓库，点 <b>Begin setup</b>。</li>
+    <li>按下面的表格填写，然后点 <b>Save and Deploy</b>：</li>
+  </ol>
+  <div class="kv" id="kv"></div>
+  <div class="note"><b>大约 1 分钟后完成</b>页面上会显示一个以 <code>.pages.dev</code> 结尾的网址，例如 <code>courtside.pages.dev</code>。打开它应该就能看到 Courtside 了。如果名字 courtside 已经被别人用了，Cloudflare 会自动在后面加几个字符，没关系。</div>
+</section>
+
+<section id="s4">
+  <h2><span class="n">4</span>把域名绑定到网站</h2>
+  <p class="who">你来做</p>
+  <ol>
+    <li>在 Workers &amp; Pages 里点进刚建好的 <b>courtside</b> 项目。</li>
+    <li>打开 <b>Custom domains</b> 标签 → <b>Set up a custom domain</b>。</li>
+    <li>输入你买的域名（例如 <code>courtside-stats.app</code>），点 <b>Continue</b> → <b>Activate domain</b>。</li>
+    <li>因为域名就在 Cloudflare 买的，设置会自动完成。一般几分钟内就能用，HTTPS 也会自动配好。</li>
+    <li>想让带 <code>www.</code> 的地址也能打开，就重复一次，输入 <code>www.你的域名</code>。</li>
+  </ol>
+</section>
+
+<section class="done">
+  <h2><span class="n">✓</span>完成后告诉我这两样</h2>
+  <p class="who">剩下的我来做</p>
+  <ul>
+    <li><code style="background:none;color:inherit">.pages.dev</code> 网址</li>
+    <li>你买的域名</li>
+  </ul>
+  <p style="margin:12px 0 6px">我会把插件、Windows 版和说明文件里的 “Open full site” 链接改成新网址，并确认网站自动更新没问题。确认新网站正常之后，Netlify 上的旧网站就可以删掉了。</p>
+  <p style="margin:0;opacity:.75;font-size:14px">以后我改完代码推送到 GitHub，网站会自动更新，不需要你再做任何操作。</p>
+</section>
+
+<footer>Courtside · 网站上线说明</footer>
+</main>
+
+<script>
+{
+  const kv = [
+    ["Project name", "courtside", "会变成 courtside.pages.dev"],
+    ["Production branch", "main", ""],
+    ["Framework preset", "None", "不要选任何框架"],
+    ["Build command", "sh build-web.sh", ""],
+    ["Build output directory", "web", ""],
+    ["Root directory", "", "留空，不用填"],
+  ];
+  document.getElementById("kv").innerHTML = kv.map(([k, v, hint]) =>
+    `<div><span>${k}</span>${v ? `<code>${v}</code>` : `<em>${hint}</em>`}${v ? `<button type="button" data-copy="${v}">复制</button>` : "<i></i>"}</div>`
+    + (v && hint ? "" : "")).join("");
+  const price = [[".com", 10.5], [".dev", 12], [".app", 14]];
+  const max = 15;
+  document.getElementById("price").innerHTML = price.map(([t, p]) =>
+    `<div><b>${t}</b><span class="bar" style="width:${p / max * 100}%"></span><em>约 $${p}</em></div>`).join("");
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "已复制"; }
+    catch { b.textContent = "请手动复制"; }
+    setTimeout(() => { b.textContent = "复制"; }, 1500);
+  });
+}
+</script>
+</body>
+</html>
