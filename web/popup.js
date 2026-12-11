@@ -112,13 +112,14 @@ function gameCard(ev) {
   const teams = [...comp.competitors].sort((a, b) => (a.homeAway === "away" ? -1 : 1));
   const done = st.state === "post";
   const scores = teams.map(t => +t.score);
-  const stateLabel = st.state === "in" ? `<span class="live">${esc(st.shortDetail)}</span>` : esc(st.state === "pre" ? new Date(ev.date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : st.shortDetail);
+  const stateLabel = st.state === "in" ? `<span class="live">${esc(st.shortDetail)}</span>` : `<span class="gs-chip">${esc(st.state === "pre" ? new Date(ev.date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : st.shortDetail)}</span>`;
+  // Each team line carries a bar in the team's colour, like a broadcast score bug; the winner gets a marker.
   const lines = teams.map((t, i) => {
-    const lost = done && scores[i] < scores[1 - i];
-    return `<div class="team-line${lost ? " lost" : ""}">
+    const lost = done && scores[i] < scores[1 - i], won = done && scores[i] > scores[1 - i];
+    return `<div class="team-line${lost ? " lost" : ""}" style="--ink:${teamInk(t.team)}">
       <img src="${esc(t.team.logo)}" alt="" loading="lazy">
       <div class="team-name">${esc(t.team.shortDisplayName)}<small>${esc(t.records?.[0]?.summary || "")}</small></div>
-      <div class="score">${st.state === "pre" ? "" : esc(t.score)}</div>
+      <div class="score">${st.state === "pre" ? "" : esc(t.score)}${won ? `<i class="won" aria-label="Winner"></i>` : ""}</div>
     </div>`;
   }).join("");
   const leaders = teams.map(t => {
@@ -128,7 +129,7 @@ function gameCard(ev) {
     const unit = cat.name === "points" ? "PTS" : "PPG";
     return `<div>${esc(t.team.abbreviation)}: <button class="row-link" data-player="${esc(l.athlete.id)}">${esc(l.athlete.displayName)}</button> ${esc(l.displayValue)} ${unit}</div>`;
   }).join("");
-  return `<article class="game" data-game="${esc(ev.id)}" tabindex="0">
+  return `<article class="game${st.state === "in" ? " is-live" : ""}" data-game="${esc(ev.id)}" tabindex="0">
     <div class="game-state"><span>${stateLabel}${gameTag(noteOf(ev)) ? ` <span class="pill tag">${esc(gameTag(noteOf(ev)))}</span>` : ""}</span><span>${esc(comp.broadcasts?.[0]?.names?.[0] || "")}</span></div>
     ${lines}
     ${leaders ? `<div class="game-leaders">${leaders}</div>` : ""}
