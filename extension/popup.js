@@ -927,13 +927,21 @@ function courtSvg(shots, layout) {
 const zoneLabels = sides => sides.map(i => Object.entries(ZONES).map(([z, [, , [x, y]]]) => `<span class="zone" data-z="${i}|${z}" style="--x:${((i ? 940 - x : x) / 9.4).toFixed(1)}%;--y:${y / 5}%;--hx:${y / 5}%;--hy:${(100 - x / 4.7).toFixed(1)}%" hidden></span>`).join("")).join("");
 // Single shots or hot zones: the viewer's pick, remembered for game and player pages alike.
 let shotView = (() => { try { return localStorage.getItem("shotView") === "zones" ? "zones" : "marks"; } catch { return "marks"; } })();
-const viewSeg = () => `<div class="seg view-pick"><button data-view="marks" aria-selected="${shotView === "marks"}">Shots</button><button data-view="zones" aria-selected="${shotView === "zones"}">Hot zones</button></div>`;
+// Single shots can be narrowed to the makes or the misses, also remembered.
+let shotShow = (() => { try { const v = localStorage.getItem("shotShow"); return ["made", "miss"].includes(v) ? v : "all"; } catch { return "all"; } })();
+const viewSeg = () => `<div class="seg show-pick"${shotView === "marks" ? "" : " hidden"}>${[["all", "All"], ["made", "Made"], ["miss", "Missed"]].map(([k, l]) => `<button data-show="${k}" aria-selected="${k === shotShow}">${l}</button>`).join("")}</div><div class="seg view-pick"><button data-view="marks" aria-selected="${shotView === "marks"}">Shots</button><button data-view="zones" aria-selected="${shotView === "zones"}">Hot zones</button></div>`;
 const shotKey = inks => `<div class="court-key"><span class="k-marks"><svg viewBox="-9 -9 18 18" class="k-made"><circle r="7"/></svg>Made<svg viewBox="-9 -9 18 18" class="k-miss"><path d="M-5.5 -5.5L5.5 5.5M-5.5 5.5L5.5 -5.5"/></svg>Missed</span><span class="k-zones">FG% vs league average <b>−15</b>${inks.map(c => `<i style="background:linear-gradient(90deg, ${css(DIM)}, ${css(glow(c))})"></i>`).join("")}<b>+15</b></span></div>`;
 function wireView(root, court) {
   root.querySelectorAll("button[data-view]").forEach(b => b.onclick = () => {
     shotView = court.dataset.view = b.dataset.view;
     try { localStorage.setItem("shotView", shotView); } catch {}
     root.querySelectorAll("button[data-view]").forEach(x => x.setAttribute("aria-selected", x === b));
+    root.querySelector(".show-pick").hidden = shotView !== "marks";
+  });
+  root.querySelectorAll("button[data-show]").forEach(b => b.onclick = () => {
+    shotShow = court.dataset.show = b.dataset.show;
+    try { localStorage.setItem("shotShow", shotShow); } catch {}
+    root.querySelectorAll("button[data-show]").forEach(x => x.setAttribute("aria-selected", x === b));
   });
 }
 // Pointing at (or tapping) a shot: what it was and when.
@@ -961,7 +969,7 @@ function courtSection(sides, shots, fts, inks, hasCourt, label) {
       <div class="shot-tools">${viewSeg()}
         <span class="select"><select id="shotWho" aria-label="Whose shots"><option value="">All players</option>${sides.map((s, i) => `<optgroup label="${esc(s.t.displayName)}">${shooters[i].map(a => `<option value="${esc(a.athlete.id)}"${a.athlete.id === shotFilter ? " selected" : ""}>${esc(a.athlete.displayName)}</option>`).join("")}</optgroup>`).join("")}</select></span></div>
     </div>
-    <div class="court" data-mode="${mode}" data-view="${shotView}" style="--away:${inks[0]};--home:${inks[1]}">
+    <div class="court" data-mode="${mode}" data-view="${shotView}" data-show="${shotShow}" style="--away:${inks[0]};--home:${inks[1]}">
       ${courtSvg(shots, "wide")}${courtSvg(shots, "upright")}${zoneLabels([0, 1])}
       ${sides.map((s, i) => s.five.map(({ a, slot }) => {
         const [x, y] = courtXY(i, ...SPOTS[slot]);
@@ -991,33 +999,55 @@ function wireCourt(sides, shots, fts, inks) {
     });
     paintZones(court, mine(shots), inks);
   };
-  const hide = () => { card.hidden = true; court.classList.remove("peek"); court.querySelectorAll(".on-court.me").forEach(e => e.classList.remove("me")); show(shotFilter); };
+  const hide = () => { card.hidden = true; card.removeAttribute("style"); court.classList.remove("peek"); show(shotFilter); };
   box.querySelectorAll("[data-court]").forEach(b => b.onclick = () => {
     courtMode = box.dataset.mode = court.dataset.mode = b.dataset.court;
     box.querySelectorAll("[data-court]").forEach(x => x.setAttribute("aria-selected", x === b));
     hide();
   });
   if (pick) pick.onchange = () => { shotFilter = pick.value; hide(); };
-  // Pointing at a starter: his line for the game on the other half, and his own shots on this one.
+  // Resting on a starter (or holding a finger on him) fills a ring round his photo, then his frame grows
+  // into a card: his line for the game and his own shots. It stays while the pointer is on him or the card.
+  let timer, opened = null;
+  const close = () => { clearTimeout(timer); opened = null; court.querySelectorAll(".holding").forEach(e => e.classList.remove("holding")); if (court.classList.contains("peek")) hide(); };
+  const leave = () => { clearTimeout(timer); court.querySelectorAll(".holding").forEach(e => e.classList.remove("holding")); if (opened) timer = setTimeout(close, 150); };
   court.querySelectorAll(".on-court").forEach(el => {
     const i = sides.findIndex(s => s.athletes.some(a => a.athlete.id === el.dataset.player));
     const a = sides[i].athletes.find(a => a.athlete.id === el.dataset.player);
     const val = key => a.stats?.[sides[i].keys.indexOf(key)] ?? "–";
     const open = () => {
-      card.className = `court-card ${i ? "on-away" : "on-home"}`;
+      const his = shots.filter(s => s.side === i && s.who === a.athlete.id).map(s => i ? { ...s, side: 0, x: 940 - s.x, y: 500 - s.y } : s);
+      el.classList.remove("holding");
+      opened = el;
+      card.className = "court-card player-card";
       card.style.setProperty("--ink", i ? "var(--home)" : "var(--away)");
-      card.innerHTML = `<h4>${esc(a.athlete.displayName)}<small>${esc(val("minutes"))} min</small></h4>
+      card.innerHTML = `<div class="cc-head"><img src="${esc(a.athlete.headshot?.href)}" alt=""><h4>${esc(a.athlete.displayName)}<small>${esc([a.athlete.position?.displayName, `${val("minutes")} min`].filter(Boolean).join(" · "))}</small></h4></div>
         <div class="cc-big">${[["points", "PTS"], ["rebounds", "REB"], ["assists", "AST"], ["steals", "STL"], ["blocks", "BLK"]].map(([k, l]) => `<span><b>${esc(val(k))}</b>${l}</span>`).join("")}</div>
-        <div class="cc-row">${BOX.slice(6).map(([k, l]) => `<span>${l} <b>${esc(val(k))}</b></span>`).join("")}</div>`;
+        <div class="cc-more"><div class="cc-row">${BOX.slice(6).map(([k, l]) => `<span>${l} <b>${esc(val(k))}</b></span>`).join("")}</div>${his.length ? `<div class="cc-court">${courtSvg(his, "half")}</div>` : ""}</div>`;
       card.hidden = false;
-      show(a.athlete.id);
-      court.classList.add("peek"); el.classList.add("me");
+      // Centred on him, kept inside the court, and growing out of the spot he stands on.
+      const w = card.offsetWidth, h = card.offsetHeight, fit = (at, size, room) => Math.max(size / 2 + 8, Math.min(room - size / 2 - 8, at));
+      const x = fit(el.offsetLeft, w, court.clientWidth), y = fit(el.offsetTop, h, court.clientHeight);
+      card.style.left = `${x}px`; card.style.top = `${y}px`;
+      card.style.transformOrigin = `${el.offsetLeft - x + w / 2}px ${el.offsetTop - y + h / 2}px`;
+      court.classList.add("peek");
     };
-    el.onpointerenter = e => { if (e.pointerType === "mouse") open(); };
-    el.onpointerleave = hide;
+    const hold = () => { clearTimeout(timer); if (opened === el) return; if (opened) close(); el.classList.add("holding"); timer = setTimeout(open, 600); };
+    let held = false;
+    el.onpointerenter = e => { if (e.pointerType === "mouse") hold(); };
+    el.onpointerleave = e => { if (e.pointerType === "mouse") leave(); };
+    el.onpointerdown = e => { if (e.pointerType === "mouse") return; held = false; hold(); };
+    el.onpointerup = el.onpointercancel = e => { if (e.pointerType === "mouse") return; if (opened === el) held = e.type === "pointerup"; else leave(); };
+    el.oncontextmenu = e => { if (opened === el || el.classList.contains("holding")) e.preventDefault(); };
+    // Letting go after a hold shouldn't also open his page; a plain click or tap still does.
+    el.addEventListener("click", e => { clearTimeout(timer); if (held) { held = false; e.stopImmediatePropagation(); } }, true);
     el.onfocus = () => { if (el.matches(":focus-visible")) open(); };
-    el.onblur = hide;
+    el.onblur = () => { if (opened === el) close(); };
   });
+  card.onpointerenter = () => { if (opened) clearTimeout(timer); };
+  card.onpointerleave = e => { if (opened && e.pointerType === "mouse") leave(); };
+  card.onclick = () => { if (opened) go("player", opened.dataset.player); };
+  box.onpointerdown = e => { if (opened && !card.contains(e.target) && !opened.contains(e.target)) close(); };
   wireDots(court, shots, card, s => {
     card.className = `court-card shot-card ${s.side ? "on-away" : "on-home"}`;
     card.style.setProperty("--ink", s.side ? "var(--home)" : "var(--away)");
@@ -1049,7 +1079,7 @@ async function playerShots(id, box, ink) {
   const draw = async () => {
     const span = playerSpan && playerSpan < games.length ? playerSpan : 0, list = span ? games.slice(0, span) : games;
     box.innerHTML = `<h3>Shot chart</h3>
-      <div class="court-bar"><div class="seg">${spans.map(n => `<button data-span="${n}" aria-selected="${n === span}">Last ${n}</button>`).join("")}<button data-span="0" aria-selected="${!span}">Season</button></div>${viewSeg()}</div>
+      <div class="court-bar"><div class="seg">${spans.map(n => `<button data-span="${n}" aria-selected="${n === span}">Last ${n}</button>`).join("")}<button data-span="0" aria-selected="${!span}">Season</button></div><div class="shot-tools">${viewSeg()}</div></div>
       <div class="p-shots"><p class="status">Loading shots…</p></div>`;
     box.querySelectorAll("[data-span]").forEach(b => b.onclick = () => { playerSpan = +b.dataset.span; draw(); });
     const body = box.querySelector(".p-shots"), got = [];
@@ -1067,7 +1097,7 @@ async function playerShots(id, box, ink) {
     const rows = [["At the rim", s => s.zone === "rim", 66.4], ["Close, to 8 ft", s => s.zone === "near", 44.5], ["Mid-range", s => s.zone[0] === "2", 42.5], ["3-pointers", s => s.three, 35.5]];
     const row = (name, l, avg) => { const p = l.length ? l.filter(s => s.made).length / l.length * 100 : null; return `<tr><td class="left">${name}</td><td>${madeOf(l)}</td><td class="pct">${p === null ? "–" : `${p.toFixed(1)}%`}</td><td class="${p === null || avg === null ? "" : p >= avg ? "w" : "l"}">${p === null || avg === null ? "" : `${p >= avg ? "+" : "−"}${Math.abs(p - avg).toFixed(1)}`}</td></tr>`; };
     body.innerHTML = `
-      <div><div class="court half many" data-mode="shots" data-view="${shotView}" style="--away:${ink}">${courtSvg(shots, "half")}${zoneLabels([0])}<div class="court-card shot-card" hidden></div></div>${shotKey([ink])}</div>
+      <div><div class="court half many" data-mode="shots" data-view="${shotView}" data-show="${shotShow}" style="--away:${ink}">${courtSvg(shots, "half")}${zoneLabels([0])}<div class="court-card shot-card" hidden></div></div>${shotKey([ink])}</div>
       <div class="table-wrap flat"><table><thead><tr><th class="left">${list.length} game${list.length > 1 ? "s" : ""}</th><th>FG</th><th>FG%</th><th title="Compared with the league's average">vs avg</th></tr></thead>
         <tbody>${rows.map(([n, f, avg]) => row(n, shots.filter(f), avg)).join("")}${row("All shots", shots, 46.1)}${row("Free throws", fts, null)}</tbody></table>${missed ? `<p class="legend">${missed} game${missed > 1 ? "s" : ""} couldn't be loaded.</p>` : ""}</div>`;
     const court = body.querySelector(".court");
