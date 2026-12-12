@@ -42,7 +42,7 @@ a:hover { text-decoration: underline; }
 /* Header: brand + segmented pill tabs */
 header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
-.brand { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.brand { background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
 .brand span { color: var(--accent); }
 nav { display: flex; gap: 2px; padding: 4px; background: var(--surface-2); border-radius: 999px; }
 nav button { background: none; border: 0; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }

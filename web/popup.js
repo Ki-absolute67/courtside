@@ -108,6 +108,8 @@ function render(y = 0) {
   setTimeout(step, 0);
 }
 for (const ev of ["wheel", "touchstart", "keydown", "mousedown"]) addEventListener(ev, () => { restoreRun++; restoring = false; }, { passive: true });
+// The name in the corner always leads to today's games.
+document.querySelector(".brand").onclick = () => { scoreDate = nbaToday(); go("scores"); };
 const backBtn = () => trail.length ? `<button class="btn back" data-back>&larr; Back</button>` : "";
 // Anything marked data-player / data-team / data-game opens that page: whole table rows and cards as well as buttons.
 // The innermost link wins, so a player name inside a game card opens the player, not the game.
@@ -720,7 +722,13 @@ async function showGame(id) {
         ${sides.map((s, i) => boxScore(s, live, inks[i])).join("")}` : ""}`;
     wireLinks(main);
     wireCourt(sides, shots, fts, inks);
-    if (live) gameTimer = setTimeout(() => { if (here[0] === "game" && here[1] === id) showGame(id); }, 30000);
+    // Live games refresh every 30 seconds, but not under an open player card or the player list.
+    const refresh = () => {
+      if (here[0] !== "game" || here[1] !== id) return;
+      if (main.querySelector(".court.peek, #shotWho:focus")) { gameTimer = setTimeout(refresh, 2000); return; }
+      showGame(id);
+    };
+    if (live) gameTimer = setTimeout(refresh, 30000);
   } catch (e) { main.innerHTML = `<div class="toolbar">${backBtn()}</div>${failed(e)}`; wireLinks(main); }
 }
 
@@ -1005,7 +1013,7 @@ function wireCourt(sides, shots, fts, inks) {
     box.querySelectorAll("[data-court]").forEach(x => x.setAttribute("aria-selected", x === b));
     hide();
   });
-  if (pick) pick.onchange = () => { shotFilter = pick.value; hide(); };
+  if (pick) pick.onchange = () => { shotFilter = pick.value; pick.blur(); hide(); };
   // Resting on a starter (or holding a finger on him) fills a ring round his photo, then his frame grows
   // into a card: his line for the game and his own shots. It stays while the pointer is on him or the card.
   let timer, opened = null;
