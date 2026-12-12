@@ -28,14 +28,63 @@ const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th"
 const TABS = ["scores", "standings", "myteam", "leaders"];
 const views = { scores: showScores, standings: showStandings, myteam: showMyTeam, leaders: showLeaders, team: showTeam, player: showPlayer, game: showGame };
 let here = ["scores"];
-const trail = [];
+let trail = [];
+// Each page has its own address (#/game/…), and its state sits in the browser's history. So a refresh
+// stays on the page, the browser's own Back works, and a link to a page can be shared.
+history.scrollRestoration = "manual";
+const hashOf = ([view, arg]) => view === "scores" ? location.pathname + location.search : `#/${view}${arg ? `/${arg}` : ""}`;
+const stateNow = () => ({ here: here.slice(0, 2), trail, y: scrollY });
+let saveTimer = null, restoring = false;
+function savePlace() {
+  clearTimeout(saveTimer);
+  if (!restoring) try { history.replaceState(stateNow(), ""); } catch {}
+  saveChoices();
+}
+addEventListener("scroll", () => { clearTimeout(saveTimer); saveTimer = setTimeout(savePlace, 250); }, { passive: true });
+addEventListener("pagehide", savePlace);
 function go(view, arg) {
   // Remember how far down the page was, so Back returns to the same spot.
-  if (TABS.includes(view)) trail.length = 0; else trail.push([here[0], here[1], scrollY]);
+  savePlace();
+  const from = [here[0], here[1], scrollY];
+  const same = view === here[0] && arg === here[1];
+  trail = TABS.includes(view) ? [] : same ? trail : [...trail, from];
   here = [view, arg];
+  try { history[same ? "replaceState" : "pushState"]({ here, trail, y: 0 }, "", hashOf(here)); } catch {}
   render();
 }
-function back() { here = trail.pop() || ["scores"]; render(here[2] || 0); }
+function back() { history.back(); }
+addEventListener("popstate", e => { openPlace(e.state); });
+function placeFromAddress() {
+  const [, view, arg] = /^#\/(\w+)(?:\/(\d+))?$/.exec(location.hash) || [];
+  if (TABS.includes(view)) return [view];
+  return arg && Object.hasOwn(views, view || "") ? [view, arg] : null;
+}
+function openPlace(state) {
+  clearTimeout(saveTimer);
+  if (state?.here && Object.hasOwn(views, state.here[0])) {
+    here = state.here; trail = state.trail || [];
+    return render(state.y || 0);
+  }
+  // Opened from a link: put Scores behind the page, so Back has somewhere to go.
+  const place = placeFromAddress() || ["scores"];
+  here = ["scores"]; trail = [];
+  if (TABS.includes(place[0])) { here = place; history.replaceState(stateNow(), "", hashOf(here)); return render(); }
+  history.replaceState(stateNow(), "", hashOf(here));
+  go(...place);
+}
+// Choices within pages (the day on Scores, the open tab on Standings…) last until the browser tab closes.
+function saveChoices() {
+  const day = scoreDate.getTime() === nbaToday().getTime() ? null : scoreDate.getTime();
+  try { sessionStorage.setItem("choices", JSON.stringify({ day, standingsPane, leaderSort, myTeamId, teamSort, teamPane, schedMonth })); } catch {}
+}
+function loadChoices() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem("choices"));
+    if (!c) return;
+    if (c.day) scoreDate = new Date(c.day);
+    ({ standingsPane, leaderSort, myTeamId, teamSort, teamPane, schedMonth } = c);
+  } catch {}
+}
 let restoreRun = 0;
 function render(y = 0) {
   const [view, arg] = here;
@@ -47,17 +96,18 @@ function render(y = 0) {
   // Pages fill in after their data arrives (usually from cache), so keep trying until the page is
   // tall enough to scroll that far, for up to 3 seconds, unless the viewer scrolls first.
   const run = ++restoreRun;
+  restoring = !!y;
   if (!y) return;
-  const until = Date.now() + 3000;
+  const until = Date.now() + 5000;
   const step = () => {
     if (run !== restoreRun) return;
     const max = document.documentElement.scrollHeight - innerHeight;
     scrollTo(0, Math.min(y, max));
-    if (max < y && Date.now() < until) requestAnimationFrame(step);
+    if (max < y && Date.now() < until) setTimeout(step, 30); else restoring = false;
   };
-  requestAnimationFrame(step);
+  setTimeout(step, 0);
 }
-for (const ev of ["wheel", "touchstart", "keydown", "mousedown"]) addEventListener(ev, () => { restoreRun++; }, { passive: true });
+for (const ev of ["wheel", "touchstart", "keydown", "mousedown"]) addEventListener(ev, () => { restoreRun++; restoring = false; }, { passive: true });
 const backBtn = () => trail.length ? `<button class="btn back" data-back>&larr; Back</button>` : "";
 // Anything marked data-player / data-team / data-game opens that page: whole table rows and cards as well as buttons.
 // The innermost link wins, so a player name inside a game card opens the player, not the game.
@@ -580,8 +630,32 @@ const teamInk = t => { for (const c of [t.color, t.alternateColor]) if (/^[0-9a-
 const periodName = i => i < 4 ? String(i + 1) : i === 4 ? "OT" : `${i - 3}OT`;
 // Spots on a half court, as fractions of its width and of its depth from the baseline (matches the classic 1–5 diagram).
 const SPOTS = { 1: [0.40, 0.73], 2: [0.79, 0.60], 3: [0.16, 0.19], 4: [0.82, 0.22], 5: [0.34, 0.36] };
-const POS_SLOTS = { PG: [1], SG: [2], SF: [3], PF: [4], C: [5], G: [1, 2], F: [3, 4], "G-F": [2, 3], "F-G": [3, 2], "F-C": [4, 5], "C-F": [5, 4] };
 let gameTimer = null;
+
+// Highlights of a finished game: a YouTube search for the full recap, and ESPN's short clips. Both open
+// on those sites. Website only for now: the Windows app has no way to open outside links yet.
+function highlights(data, sides) {
+  if (!document.documentElement.classList.contains("web")) return "";
+  const day = new Date(data.header.competitions[0].date).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" });
+  const q = `${sides.map(s => s.t.name || s.t.displayName).join(" vs ")} full game highlights ${day}`;
+  const isRecap = v => /game highlights/i.test(v.headline);
+  const clips = (data.videos || []).filter(v => /^https:\/\/www\.espn\.com\//.test(v.links?.web?.href || "") && v.thumbnail)
+    .sort((a, b) => isRecap(b) - isRecap(a)).slice(0, 12);
+  const len = n => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, "0")}`;
+  return `
+    <section class="hl-box">
+      <div class="hl-head">
+        <h3>Highlights</h3>
+        <a class="yt-btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Full recap on YouTube</a>
+      </div>
+      ${clips.length ? `<div class="clips">${clips.map(v => `
+        <a class="clip" href="${esc(v.links.web.href)}" target="_blank" rel="noopener noreferrer" title="${esc(v.headline)}">
+          <span class="clip-img"><img src="${esc(v.thumbnail)}" alt="" loading="lazy">${v.duration ? `<b>${len(v.duration)}</b>` : ""}</span>
+          <span class="clip-t">${esc(isRecap(v) ? "Game highlights" : v.headline)}</span></a>`).join("")}</div>
+      <p class="hl-src">Clips open on ESPN</p>` : ""}
+    </section>`;
+}
 
 async function showGame(id) {
   clearTimeout(gameTimer);
@@ -602,7 +676,9 @@ async function showGame(id) {
 
     const live = st.state === "in";
     const lineupLabel = live ? "On court now" : "Starting lineups";
-    sides.forEach(s => { s.five = st.state === "pre" ? [] : onCourt(s, data.plays || [], live); });
+    const heights = st.state === "pre" ? {} : await loadHeights(sides);
+    if (here[0] !== "game" || here[1] !== id) return;
+    sides.forEach(s => { s.five = st.state === "pre" ? [] : onCourt(s, data.plays || [], live, heights); });
     const hasCourt = sides.every(s => s.five.length === 5);
 
     const stateText = live ? `<span class="live">${esc(st.shortDetail)}</span>` : esc(st.state === "pre" ? new Date(data.header.competitions[0].date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : st.shortDetail);
@@ -627,6 +703,8 @@ async function showGame(id) {
         <thead><tr><th></th>${lines[0].map((_, i) => `<th>${periodName(i)}</th>`).join("")}<th>T</th></tr></thead>
         <tbody>${sides.map((s, i) => `<tr><td><i style="background:${inks[i]}"></i>${esc(s.t.abbreviation)}</td>${Array.from({ length: periods }, (_, p) => `<td>${esc(lines[i][p]?.displayValue ?? "")}</td>`).join("")}<td class="tot">${esc(s.c.score)}</td></tr>`).join("")}</tbody>
       </table></div>` : ""}
+
+      ${st.completed ? highlights(data, sides) : ""}
 
       ${st.state !== "pre" && sides[0].teamStats.length ? `
         <h3>Team stats</h3>
@@ -655,10 +733,10 @@ async function showGame(id) {
 
 // During a live game ESPN flags the five on court as "active". If that flag isn't usable,
 // start from the starters and replay every substitution ("X enters the game for Y").
-function onCourt(side, plays, live) {
+function onCourt(side, plays, live, heights) {
   const byId = Object.fromEntries(side.athletes.map(a => [a.athlete.id, a]));
   const active = side.athletes.filter(a => a.active);
-  if (live && active.length === 5) return assignSlots(active, side.keys);
+  if (live && active.length === 5) return assignSlots(active, side.keys, heights);
   let five = side.athletes.filter(a => a.starter).map(a => a.athlete.id);
   if (live) {
     for (const p of plays) {
@@ -669,27 +747,39 @@ function onCourt(side, plays, live) {
       if (i >= 0) five[i] = inId; else if (five.length < 5) five.push(inId);
     }
   }
-  return assignSlots(five.map(id => byId[id]).filter(Boolean), side.keys);
+  return assignSlots(five.map(id => byId[id]).filter(Boolean), side.keys, heights);
 }
 
-// Put each player on a 1–5 spot from his listed position; guards with more assists take the point.
-function assignSlots(players, keys) {
+// Heights in inches for the starters. ESPN's box score only says G, F or C, which is too coarse to
+// tell who plays center (it lists Wembanyama as F). Anyone since traded isn't on the roster, so ask for him alone.
+async function loadHeights(sides) {
+  const heights = {};
+  await Promise.all(sides.map(async s => {
+    const roster = await getJSON(`${SITE}/site/v2/sports/basketball/nba/teams/${s.t.id}/roster`).catch(() => null);
+    for (const p of roster?.athletes || []) heights[p.id] = p.height;
+    await Promise.all(s.athletes.filter(a => (a.starter || a.active) && !heights[a.athlete.id]).map(async a => {
+      const bio = await getJSON(`${WEB}/sports/basketball/nba/athletes/${a.athlete.id}`).catch(() => null);
+      const [, ft, inch] = /(\d+)'\s*(\d+)/.exec(bio?.athlete?.displayHeight || "") || [];
+      if (ft) heights[a.athlete.id] = ft * 12 + +inch;
+    }));
+  }));
+  return heights;
+}
+
+// Put the five on 1–5 spots: the guard with the most assists runs the point, then the biggest
+// player is the center and the rest line up by size. Size is height, nudged by the listed position.
+function assignSlots(players, keys, heights) {
+  const pos = a => a.athlete.position?.abbreviation || "";
   const ast = a => +(a.stats?.[keys.indexOf("assists")] || 0);
-  const order = [...players].sort((a, b) => {
-    const pa = POS_SLOTS[a.athlete.position?.abbreviation] || [], pb = POS_SLOTS[b.athlete.position?.abbreviation] || [];
-    return (pa.length || 9) - (pb.length || 9) || ast(b) - ast(a);
-  });
-  const taken = new Set(), out = [];
-  for (const a of order) {
-    const want = (POS_SLOTS[a.athlete.position?.abbreviation] || []).find(s => !taken.has(s));
-    if (want) { taken.add(want); out.push({ a, slot: want }); }
-  }
-  for (const a of order) {
-    if (out.some(o => o.a === a)) continue;
-    const free = [1, 2, 3, 4, 5].find(s => !taken.has(s));
-    taken.add(free); out.push({ a, slot: free });
-  }
-  return out;
+  const size = a => {
+    const p = pos(a), usual = /C/.test(p) ? 83 : /F/.test(p) ? 80 : 76;
+    return (heights[a.athlete.id] || usual) + (p === "C" ? 4 : /C/.test(p) ? 2 : /F/.test(p) ? 1 : -2);
+  };
+  const left = [...players].sort((a, b) => size(b) - size(a) || ast(a) - ast(b));
+  const guards = left.filter(a => /G/.test(pos(a)));
+  const point = (guards.length ? guards : left.slice(1)).reduce((m, a) => !m || ast(a) >= ast(m) ? a : m, null);
+  const bigs = left.filter(a => a !== point);
+  return [...bigs.map((a, i) => ({ a, slot: 5 - i })), ...(point ? [{ a: point, slot: 1 }] : [])];
 }
 
 function compareRow(sides, key, label, pct, lowerIsBetter) {
@@ -1182,7 +1272,8 @@ async function showPlayer(id) {
   } catch (e) { main.innerHTML = `<div class="toolbar">${backBtn()}</div>${failed(e)}`; wireLinks(main); }
 }
 
-go("scores");
+loadChoices();
+openPlace(history.state);
 
 // Opening the popup counts as seeing the games that are live right now, so the toolbar badge clears.
 if (globalThis.chrome?.action) {
