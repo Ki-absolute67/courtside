@@ -1,5 +1,5 @@
 // Courtside service worker: the site works offline, ESPN data falls back to the last copy seen.
-const VERSION = "courtside-1.1.2";
+const VERSION = "courtside-1.2.0";
 const SHELL = ["./", "index.html", "popup.js", "popup.css", "theme.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/icon.svg"];
 
 self.addEventListener("install", e => {
