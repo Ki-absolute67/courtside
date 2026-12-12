@@ -413,7 +413,9 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
 /* Game page, broadcast style: the header in both teams' colours, condensed numbers, flat tables. */
 .game-hero { background: linear-gradient(100deg, var(--away) 0 50%, var(--home) 50% 100%); color: #fff; box-shadow: none; border-radius: 10px; padding: 20px 18px; margin-bottom: 10px; }
 .game-hero .gh-name small { color: rgb(255 255 255 / .7); }
-.game-hero .gh-team:hover .gh-name { color: #fff; text-decoration: underline; }
+.game-hero .gh-team:hover .gh-name { color: #fff; }
+.game-hero .gh-team img { transition: transform .15s; }
+.game-hero .gh-team:hover img { transform: scale(1.08); }
 .game-hero .gh-team img { filter: drop-shadow(0 2px 6px rgb(0 0 0 / .35)); }
 .game-hero .gh-nums { font-family: var(--num); font-weight: 700; font-size: 64px; letter-spacing: 0; gap: 12px; }
 .game-hero .gh-nums .dim { color: rgb(255 255 255 / .5); }
@@ -688,3 +690,94 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
 :root[data-theme="dark"] .cbar.left i, :root[data-theme="dark"] .cbar.left i.win { background: color-mix(in srgb, var(--away) 65%, #fff); }
 :root[data-theme="dark"] .cbar:not(.left) i, :root[data-theme="dark"] .cbar:not(.left) i.win { background: color-mix(in srgb, var(--home) 65%, #fff); }
 .linescore td i { outline: 1px solid rgb(128 128 128 / .45); }
+
+/* Box score: every column the same weight; a team high (points, rebounds, assists) is a chip in the team colour. */
+.box td.top b { display: inline-block; min-width: 26px; padding: 1px 6px; margin: -1px -6px -1px 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; box-shadow: 0 0 0 1px rgb(255 255 255 / .22); }
+
+/* Court on its side on a wood floor: starters, or every shot. Hot zones get a dark floor. */
+.court-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 18px 0 10px; min-height: 40px; }
+.court-bar .seg { margin: 0; }
+.shot-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.court-box[data-mode="lineup"] .shot-tools, .court-box[data-mode="lineup"] .court-sum { display: none; }
+.court, html.wide .court { width: 100%; max-width: 1100px; aspect-ratio: 94 / 50; margin: 0 auto 8px; border-radius: 10px; }
+.court svg.upright { display: none; }
+.court svg .lines .edge { stroke-width: 4; }
+.on-court { left: var(--x); top: var(--y); transition: opacity .15s; }
+.court[data-mode="shots"] .on-court { display: none; }
+
+.court .shots, .court .zones, .court .zone { display: none; }
+.court[data-mode="shots"][data-view="marks"] .shots, .court.peek .shots, .court[data-mode="shots"][data-view="zones"] .zones { display: inline; }
+.court[data-mode="shots"][data-view="zones"] .zone:not([hidden]) { display: block; }
+.court[data-view="zones"][data-mode="shots"] svg .paint { fill: none; }
+.court[data-view="zones"][data-mode="shots"] svg :is(.ra, .rim, .board, .dash) { display: none; }
+.court[data-view="zones"][data-mode="shots"] { background: #14161c; }
+.court[data-view="zones"][data-mode="shots"] svg .lines { opacity: .5; stroke-width: 2; }
+/* A dot went in, an X missed, in the team's colour. */
+.court svg .shot.s0 { --c: var(--away); }
+.court svg .shot.s1 { --c: var(--home); }
+.court svg .shot.off { display: none; }
+.court svg .shot circle { fill: var(--c); stroke: #fff; stroke-width: 1.8; }
+.court svg .shot path { stroke: var(--c); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.court svg .shot .hit { fill: transparent; stroke: none; }
+.court[data-mode="shots"] .shot { cursor: pointer; }
+.court[data-mode="shots"] svg .shot:hover :not(.hit) { stroke: #1d1a17; opacity: 1; }
+.court svg .zones path { stroke: #14161c; stroke-width: 4; }
+.zone { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); font-family: var(--num); font-size: 12px; font-weight: 600; line-height: 1.1; text-align: center; white-space: nowrap; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .4); pointer-events: none; }
+.zone b { display: block; font-size: 16px; font-weight: 700; }
+.zone.on-light { color: #14161c; text-shadow: none; }
+.zone.none { color: #b4b9c5; font-size: 15px; }
+
+/* Pointing at a starter clears everyone else away, leaving his shots and his card. */
+.court.peek .on-court { opacity: 0; }
+.court.peek .on-court.me { opacity: 1; }
+.court-card { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: 250px; max-width: 46%; padding: 12px 14px; border-radius: 8px; border-top: 4px solid var(--ink); background: var(--surface); color: var(--fg); box-shadow: 0 8px 24px rgb(0 0 0 / .28); pointer-events: none; }
+.court-card.on-home { left: 75%; }
+.court-card.on-away { left: 25%; }
+.court-card h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+.court-card small { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.cc-big { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 10px; font-weight: 800; color: var(--muted); }
+.cc-big b { display: block; font-family: var(--num); font-size: 24px; line-height: 1.1; color: var(--fg); }
+.cc-row { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 700; color: var(--muted); }
+.cc-row b { font-family: var(--num); font-size: 14px; color: var(--fg); }
+.shot-card { font-size: 13px; font-weight: 700; line-height: 1.4; }
+.shot-card small { display: block; }
+
+.court-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 0 auto 18px; max-width: 1100px; font-size: 13px; font-weight: 700; }
+.court-sum > span > i { display: inline-block; width: 4px; height: 14px; margin-right: 6px; border-radius: 2px; vertical-align: -2px; outline: 1px solid rgb(128 128 128 / .45); }
+.court-sum em { font-style: normal; font-weight: 600; color: var(--muted); margin-left: 6px; }
+.court-key { font-size: 12px; font-weight: 700; color: var(--muted); }
+.court-sum .court-key { margin-left: auto; }
+.court-key > span { display: none; align-items: center; gap: 5px; }
+.court-key svg { width: 13px; height: 13px; stroke-width: 3.5; stroke-linecap: round; }
+.court-key .k-made { fill: currentColor; }
+.court-key .k-miss { stroke: currentColor; margin-left: 8px; }
+.court-key .k-zones i { width: 80px; height: 9px; border-radius: 2px; }
+.court-key .k-zones b { font-family: var(--num); font-size: 13px; color: var(--fg); }
+.court-box:has(.court[data-view="marks"]) .k-marks, .p-shots:has(.court[data-view="marks"]) .k-marks,
+.court-box:has(.court[data-view="zones"]) .k-zones, .p-shots:has(.court[data-view="zones"]) .k-zones { display: inline-flex; }
+
+/* Player pages: half a court with the basket at the bottom, and the same shots as a table. */
+.p-shots { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 18px; }
+.p-shots > .status { grid-column: 1 / -1; }
+.court.half, html.wide .court.half { aspect-ratio: 50 / 47; max-width: 480px; margin: 0 0 8px; }
+.court.half .court-card { left: 50%; top: 12%; max-width: 88%; width: 320px; }
+.court.half .zone { left: var(--hx); top: var(--hy); }
+.p-shots td.pct { font-weight: 700; }
+@media (max-width: 700px) {
+  .court, html.wide .court { aspect-ratio: 50 / 94; max-width: 460px; }
+  .court svg.upright { display: block; }
+  .court svg.wide { display: none; }
+  .on-court, .zone { left: calc(100% - var(--y)); top: var(--x); }
+  .zone { font-size: 11px; }
+  .zone b { font-size: 14px; }
+  .court-card, .court-card.on-home, .court-card.on-away { left: 50%; max-width: 84%; }
+  .court-card.on-home { top: 75%; }
+  .court-card.on-away { top: 25%; }
+  .court-sum .court-key { margin-left: 0; }
+  .p-shots { grid-template-columns: minmax(0, 1fr); }
+  .court.half .court-card { left: 50%; top: 12%; }
+  .court.half .zone { left: var(--hx); top: var(--hy); }
+  .court.half, html.wide .court.half { aspect-ratio: 50 / 47; }
+  .court.half svg { display: block; }
+}
+.team-view .seg button[aria-selected="true"] { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); }

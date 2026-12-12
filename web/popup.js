@@ -628,8 +628,9 @@ const COMPARE = [
 const luma = h => { const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const teamInk = t => { for (const c of [t.color, t.alternateColor]) if (/^[0-9a-f]{6}$/i.test(c || "") && luma(c) < 0.5) return "#" + c; return "#2b2724"; };
 const periodName = i => i < 4 ? String(i + 1) : i === 4 ? "OT" : `${i - 3}OT`;
-// Spots on a half court, as fractions of its width and of its depth from the baseline (matches the classic 1–5 diagram).
-const SPOTS = { 1: [0.40, 0.73], 2: [0.79, 0.60], 3: [0.16, 0.19], 4: [0.82, 0.22], 5: [0.34, 0.36] };
+// Spots on a half court: [across, seen with the basket at the top; out from the baseline], as fractions.
+const SPOTS = { 1: [0.42, 0.80], 2: [0.84, 0.60], 3: [0.13, 0.20], 4: [0.80, 0.20], 5: [0.36, 0.41] };
+let courtMode = "lineup", shotFilter = "", courtGame = null; // kept while a live game refreshes
 let gameTimer = null;
 
 // Highlights of a finished game: a YouTube search for the full recap, and ESPN's short clips. Both open
@@ -681,6 +682,8 @@ async function showGame(id) {
     sides.forEach(s => { s.five = st.state === "pre" ? [] : onCourt(s, data.plays || [], live, heights); });
     const hasCourt = sides.every(s => s.five.length === 5);
 
+    const shots = readShots(data.plays || [], sides), fts = readFreeThrows(data.plays || [], sides);
+    if (courtGame !== id) { courtGame = id; courtMode = "lineup"; shotFilter = ""; }
     const stateText = live ? `<span class="live">${esc(st.shortDetail)}</span>` : esc(st.state === "pre" ? new Date(data.header.competitions[0].date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : st.shortDetail);
     const inks = sides.map(s => teamInk(s.t));
     const lines = sides.map(s => s.c.linescores || []);
@@ -691,7 +694,7 @@ async function showGame(id) {
         ${sides.map((s, i) => `
           <button class="gh-team ${i ? "right" : ""}" data-team="${esc(s.t.id)}">
             <img src="${esc(s.t.logos?.[0]?.href)}" alt="">
-            <span class="gh-name">${esc(s.t.name || s.t.displayName)}<small>${esc(s.c.record?.[0]?.displayValue || "")} · ${s.ha === "home" ? "Home" : "Away"}</small></span>
+            <span class="gh-name">${esc(s.t.name || s.t.displayName)}<small>${s.c.record?.[0]?.displayValue ? `${esc(s.c.record[0].displayValue)} · ` : ""}${s.ha === "home" ? "Home" : "Away"}</small></span>
           </button>
           ${i === 0 ? `<div class="gh-score">
             <div class="gh-nums"><span class="${st.state === "post" && !s.c.winner ? "dim" : ""}">${st.state === "pre" ? "" : esc(s.c.score)}</span><span class="gh-dash">${st.state === "pre" ? "vs" : "–"}</span><span class="${st.state === "post" && !sides[1].c.winner ? "dim" : ""}">${st.state === "pre" ? "" : esc(sides[1].c.score)}</span></div>
@@ -710,23 +713,13 @@ async function showGame(id) {
         <h3>Team stats</h3>
         <section class="compare" style="--away:${inks[0]};--home:${inks[1]}">${COMPARE.map(([key, label, pct, lowerIsBetter]) => compareRow(sides, key, label, pct, lowerIsBetter)).join("")}</section>` : ""}
 
-      ${hasCourt ? `
-        <h3>${lineupLabel}</h3>
-        <section class="court">
-          ${courtSvg()}
-          ${sides.map(s => s.five.map(({ a, slot }) => {
-            const [x, y] = SPOTS[slot];
-            const top = s.ha === "away" ? y * 50 : 100 - y * 50;
-            return `<button class="on-court" data-player="${esc(a.athlete.id)}" style="left:${(x * 100).toFixed(1)}%;top:${top.toFixed(1)}%;--ring:#${esc(s.t.color || "777")}">
-              <img src="${esc(a.athlete.headshot?.href)}" alt=""><span>${esc(a.athlete.shortName || a.athlete.displayName)}${a.stats?.length ? ` <b>${esc(a.stats[s.keys.indexOf("points")])}</b>` : ""}</span></button>`;
-          }).join("")).join("")}
-          <span class="court-tag top">${esc(sides[0].t.abbreviation)}</span><span class="court-tag bottom">${esc(sides[1].t.abbreviation)}</span>
-        </section>` : st.state === "pre" ? `<p class="status">Lineups at tip-off.</p>` : ""}
+      ${hasCourt || shots.length ? courtSection(sides, shots, fts, inks, hasCourt, lineupLabel) : st.state === "pre" ? `<p class="status">Lineups at tip-off.</p>` : ""}
 
       ${sides[0].athletes.length ? `
         <h3>Box score</h3>
         ${sides.map((s, i) => boxScore(s, live, inks[i])).join("")}` : ""}`;
     wireLinks(main);
+    wireCourt(sides, shots, fts, inks);
     if (live) gameTimer = setTimeout(() => { if (here[0] === "game" && here[1] === id) showGame(id); }, 30000);
   } catch (e) { main.innerHTML = `<div class="toolbar">${backBtn()}</div>${failed(e)}`; wireLinks(main); }
 }
@@ -815,7 +808,7 @@ function boxScore(s, live, ink) {
     const v = a.stats[col[j]] ?? "";
     const key = BOX[j][0];
     const top = high[key] && +v === high[key];
-    return `<td class="${j === 1 ? "pts" : ""}${top ? " top" : ""}">${esc(v)}</td>`;
+    return top ? `<td class="top" title="Team high"><b>${esc(v)}</b></td>` : `<td>${esc(v)}</td>`;
   };
   const row = a => `<tr data-player="${esc(a.athlete.id)}">
       <td class="pl"><img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy"><span class="hl">${onIds.has(a.athlete.id) ? `<span class="oc-dot" title="On court"></span>` : ""}${esc(a.athlete.shortName || a.athlete.displayName)}</span><small>${esc(a.athlete.position?.abbreviation || "")}</small></td>
@@ -831,23 +824,258 @@ function boxScore(s, live, ink) {
   </div>`;
 }
 
-// Full court drawn top to bottom: away team defends the top basket, home team the bottom one.
-function courtSvg() {
+/* ---------- Court: starters, and where every shot came from ---------- */
+// The court lies on its side, 94 x 50 ft drawn at 10 units a foot: away team at the left basket, home at
+// the right. Narrow screens get the same drawing turned upright, and player pages get half of it.
+// A half-court spot (fractions, as in SPOTS) to a point on the full court.
+const courtXY = (side, across, out) => {
+  const d = Math.max(10, Math.min(930, out * 470)), l = Math.max(10, Math.min(490, across * 500));
+  return side === 0 ? [d, 500 - l] : [940 - d, l];
+};
+const isFreeThrow = p => /free throw/i.test(p.type?.text || "");
+// ESPN gives each shot in feet from the basket: x 0–50 across (rim at 25), y out from the rim.
+// Missed end-of-quarter heaves are left out, as in the official box score.
+function readShots(plays, sides) {
+  return plays.filter(p => p.shootingPlay && !isFreeThrow(p) && !(/heave/i.test(p.type?.text || "") && !p.scoringPlay) && p.coordinate && Math.abs(p.coordinate.x) < 100 && Math.abs(p.coordinate.y) < 100).map(p => {
+    const side = sides.findIndex(s => s.t.id === p.team?.id);
+    const [x, y] = courtXY(side, p.coordinate.x / 50, (p.coordinate.y + 5.25) / 47);
+    const three = p.pointsAttempted === 3 || /three point/i.test(p.text || "");
+    return { side, x, y, made: !!p.scoringPlay, three, zone: zoneOf(side === 0 ? x : 940 - x, y, three), who: p.participants?.[0]?.athlete?.id, text: p.text || "", when: `${p.period?.number > 4 ? periodName(p.period.number - 1) : `Q${p.period?.number}`} ${p.clock?.displayValue || ""}` };
+  }).filter(s => s.side >= 0);
+}
+// Free throws have no spot on the floor, so they're only counted.
+const readFreeThrows = (plays, sides) => plays.filter(isFreeThrow).map(p => ({ side: sides.findIndex(s => s.t.id === p.team?.id), made: !!p.scoringPlay, who: p.participants?.[0]?.athlete?.id })).filter(s => s.side >= 0);
+
+// Hot zones: rings around the rim cut into wedges 18 and 54 degrees off the straight-on line.
+// Each has the league's FG% there, counted from 127 games in November and December 2026.
+const RIM = [52.5, 250], ARC = 237.5, FAR = 309;
+const polar = (rad, deg) => [RIM[0] + rad * Math.cos(deg * Math.PI / 180), RIM[1] + rad * Math.sin(deg * Math.PI / 180)];
+function zoneOf(x, y, three) {
+  const dx = x - RIM[0], dy = y - RIM[1], rad = Math.hypot(dx, dy), deg = Math.atan2(dy, dx) * 180 / Math.PI;
+  const off = Math.abs(deg), wedge = off <= 18 ? "C" : `${off <= 54 ? "W" : "S"}${deg < 0 ? "a" : "b"}`;
+  if (three) return rad > FAR ? "deep" : `3${wedge}`;
+  return rad <= 40 ? "rim" : (dx > 0 ? rad <= 80 : Math.abs(dy) <= 80) ? "near" : `2${wedge}`;
+}
+// name: [league FG%, outline on the left half, where its label sits]
+const ZONES = (() => {
+  const P = (rad, deg) => polar(rad, deg).map(n => n.toFixed(1)).join(" ");
+  const band = (r1, r2, d1, d2) => `M${P(r2, d1)}A${r2} ${r2} 0 0 1 ${P(r2, d2)}L${P(r1, d2)}A${r1} ${r1} 0 0 0 ${P(r1, d1)}Z`;
+  const z = {
+    rim: [66.4, "M12.5 250A40 40 0 1 1 92.5 250A40 40 0 1 1 12.5 250Z", [52.5, 250]],
+    near: [44.5, "M0 170H52.5A80 80 0 0 1 52.5 330H0ZM12.5 250A40 40 0 1 0 92.5 250A40 40 0 1 0 12.5 250Z", [114, 250]],
+    "2C": [45.1, band(80, ARC, -18, 18), [212, 250]],
+    "3C": [33.7, band(ARC, FAR, -18, 18), [326, 250]],
+    deep: [28.9, `M${P(FAR, -54).split(" ")[0]} 0H470V500H${P(FAR, 54).split(" ")[0]}A${FAR} ${FAR} 0 0 0 ${P(FAR, -54)}Z`, [387, 250]],
+  };
+  for (const [k, sign] of [["a", -1], ["b", 1]]) {
+    const at = (x, y) => [x, 250 + sign * (250 - y)], wedge = (r1, r2) => sign < 0 ? band(r1, r2, -54, -18) : band(r1, r2, 18, 54);
+    const edge = sign < 0 ? 0 : 500, line = sign < 0 ? 30 : 470, top = 250 + sign * 80, cw = sign < 0 ? 1 : 0;
+    z["2W" + k] = [42.4, wedge(80, ARC), at(192, 152)];
+    z["3W" + k] = [35.6, wedge(ARC, FAR), at(275, 86)];
+    z["2S" + k] = [40.3, `M0 ${line}H140A${ARC} ${ARC} 0 0 ${cw} ${P(ARC, sign * 54)}L${P(80, sign * 54)}A80 80 0 0 ${1 - cw} 52.5 ${top}H0Z`, at(85, 100)];
+    z["3S" + k] = [36.5, `M0 ${edge}H${P(FAR, sign * 54).split(" ")[0]}L${P(ARC, sign * 54)}A${ARC} ${ARC} 0 0 ${1 - cw} 140 ${line}H0Z`, at(160, 24)];
+  }
+  return z;
+})();
+// Dark floor, one colour a team: near black 15 points under the league's average there, bright 15 over.
+const DIM = [38, 42, 54], css = c => `rgb(${c.map(Math.round).join(" ")})`;
+// The team's colour lifted until it glows on the dark floor; black teams get silver.
+function glow(ink) {
+  const c = [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16) / 255), hi = Math.max(...c), lo = Math.min(...c);
+  if (hi - lo < .08) return [186, 194, 210];
+  const pure = c.map(v => (v - lo) / (hi - lo)), light = v => .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+  const base = pure.map(v => .06 + v * .9), at = light(base);
+  const out = at > .5 ? base.map(v => v * .5 / at) : base.map(v => v + (1 - v) * Math.max(0, (.38 - at) / (1 - at)));
+  return out.map(v => v * 255);
+}
+function heat(diff, ink) {
+  const t = Math.max(0, Math.min(1, (diff + 15) / 30)), to = glow(ink), c = DIM.map((m, i) => m + (to[i] - m) * t);
+  return { fill: css(c), light: (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255 > .56 };
+}
+const madeOf = list => `${list.filter(s => s.made).length}/${list.length}`;
+// Every area on a side with shots is filled in; one nobody shot from reads 0/0.
+function paintZones(court, list, inks) {
+  court.querySelectorAll("[data-z]").forEach(el => {
+    const [side, key] = el.dataset.z.split("|"), used = list.some(s => s.side === +side);
+    const here = list.filter(s => s.side === +side && s.zone === key), pct = here.filter(s => s.made).length / here.length * 100;
+    const { fill, light } = here.length ? heat(pct - ZONES[key][0], inks[side]) : { fill: "#1d2028", light: false };
+    if (el.tagName === "path") { el.style.display = used ? "" : "none"; el.style.fill = fill; return; }
+    el.hidden = !used;
+    el.classList.toggle("on-light", light);
+    el.classList.toggle("none", !here.length);
+    el.innerHTML = here.length ? `<b>${Math.round(pct)}%</b>${madeOf(here)}` : "0/0";
+  });
+}
+// layout: "wide" (full court), "upright" (full court for phones) or "half" (one basket, at the bottom)
+function courtSvg(shots, layout) {
   const half = `
-    <rect x="180" y="0" width="130" height="190" class="paint"/>
-    <line x1="180" y1="0" x2="180" y2="190"/><line x1="310" y1="0" x2="310" y2="190"/><line x1="180" y1="190" x2="310" y2="190"/>
-    <path d="M180 190 A65 65 0 0 0 310 190"/><path d="M180 190 A65 65 0 0 1 310 190" stroke-dasharray="8 8"/>
-    <path d="M40 0 V70 A205 205 0 0 0 450 70 V0"/>
-    <path d="M220 52 A25 25 0 0 0 270 52"/>
-    <line x1="215" y1="36" x2="275" y2="36" class="board"/>
-    <circle cx="245" cy="48" r="10" class="rim"/>`;
-  return `<svg viewBox="0 0 490 736" preserveAspectRatio="none" aria-hidden="true">
-    <rect x="2" y="2" width="486" height="732" class="edge"/>
-    <line x1="0" y1="368" x2="490" y2="368"/>
-    <circle cx="245" cy="368" r="60"/><circle cx="245" cy="368" r="20"/>
-    <g>${half}</g>
-    <g transform="translate(0 736) scale(1 -1)">${half}</g>
-  </svg>`;
+    <rect x="0" y="170" width="190" height="160" class="paint"/><path d="M0 170H190V330H0"/>
+    <path d="M190 190A60 60 0 0 1 190 310"/><path d="M190 190A60 60 0 0 0 190 310" stroke-dasharray="9 9" class="dash"/>
+    <path d="M0 30H140A237.5 237.5 0 0 1 140 470H0"/>
+    <path d="M40 210H52.5A40 40 0 0 1 52.5 290H40" class="ra"/>
+    <path d="M40 220V280" class="board"/><circle cx="52.5" cy="250" r="8" class="rim"/>`;
+  const [box, turn] = { wide: ["0 0 940 500", ""], upright: ["0 0 500 940", "translate(500 0) rotate(90)"], half: ["0 0 500 470", "translate(0 470) rotate(-90)"] }[layout];
+  const X = "M-5.5 -5.5L5.5 5.5M-5.5 5.5L5.5 -5.5";
+  return `<svg class="${layout}" viewBox="${box}" aria-hidden="true"><g transform="${turn}">
+    <g class="zones">${(layout === "half" ? [0] : [0, 1]).map(i => `<g${i ? ` transform="translate(940 0) scale(-1 1)"` : ""}>${Object.entries(ZONES).map(([z, [, path]]) => path ? `<path d="${path}" data-z="${i}|${z}" fill-rule="evenodd"/>` : "").join("")}</g>`).join("")}</g>
+    <g class="lines"><rect x="2" y="2" width="936" height="496" class="edge"/><path d="M470 0V500"/>
+      <circle cx="470" cy="250" r="60"/><circle cx="470" cy="250" r="20"/>
+      <g>${half}</g><g transform="translate(940 0) scale(-1 1)">${half}</g></g>
+    <g class="shots">${shots.map((s, i) => `<g class="shot ${s.made ? "made" : "miss"} s${s.side}" data-shot="${i}" transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})"><circle r="13" class="hit"/>${s.made ? `<circle r="7.5"/>` : `<path d="${X}"/>`}</g>`).join("")}</g>
+  </g></svg>`;
+}
+const zoneLabels = sides => sides.map(i => Object.entries(ZONES).map(([z, [, , [x, y]]]) => `<span class="zone" data-z="${i}|${z}" style="--x:${((i ? 940 - x : x) / 9.4).toFixed(1)}%;--y:${y / 5}%;--hx:${y / 5}%;--hy:${(100 - x / 4.7).toFixed(1)}%" hidden></span>`).join("")).join("");
+// Single shots or hot zones: the viewer's pick, remembered for game and player pages alike.
+let shotView = (() => { try { return localStorage.getItem("shotView") === "zones" ? "zones" : "marks"; } catch { return "marks"; } })();
+const viewSeg = () => `<div class="seg view-pick"><button data-view="marks" aria-selected="${shotView === "marks"}">Shots</button><button data-view="zones" aria-selected="${shotView === "zones"}">Hot zones</button></div>`;
+const shotKey = inks => `<div class="court-key"><span class="k-marks"><svg viewBox="-9 -9 18 18" class="k-made"><circle r="7"/></svg>Made<svg viewBox="-9 -9 18 18" class="k-miss"><path d="M-5.5 -5.5L5.5 5.5M-5.5 5.5L5.5 -5.5"/></svg>Missed</span><span class="k-zones">FG% vs league average <b>−15</b>${inks.map(c => `<i style="background:linear-gradient(90deg, ${css(DIM)}, ${css(glow(c))})"></i>`).join("")}<b>+15</b></span></div>`;
+function wireView(root, court) {
+  root.querySelectorAll("button[data-view]").forEach(b => b.onclick = () => {
+    shotView = court.dataset.view = b.dataset.view;
+    try { localStorage.setItem("shotView", shotView); } catch {}
+    root.querySelectorAll("button[data-view]").forEach(x => x.setAttribute("aria-selected", x === b));
+  });
+}
+// Pointing at (or tapping) a shot: what it was and when.
+function wireDots(court, shots, card, place = () => {}) {
+  court.querySelectorAll("[data-shot]").forEach(d => {
+    const s = shots[d.dataset.shot];
+    const open = () => {
+      if (court.dataset.mode !== "shots") return;
+      place(s);
+      card.innerHTML = `<small>${esc(s.when)}</small>${esc(s.text)}`;
+      card.hidden = false;
+    };
+    d.onpointerenter = open;
+    d.onclick = open;
+    d.onpointerleave = e => { if (e.pointerType === "mouse") card.hidden = true; };
+  });
+}
+function courtSection(sides, shots, fts, inks, hasCourt, label) {
+  const mode = !hasCourt || (courtMode === "shots" && shots.length) ? "shots" : "lineup";
+  const shooters = sides.map((s, i) => s.athletes.filter(a => [...shots, ...fts].some(x => x.side === i && x.who === a.athlete.id)));
+  return `
+    <section class="court-box" data-mode="${mode}">
+    <div class="court-bar">
+      <div class="seg">${hasCourt ? `<button data-court="lineup" aria-selected="${mode === "lineup"}">${label}</button>` : ""}${shots.length ? `<button data-court="shots" aria-selected="${mode === "shots"}">Shot chart</button>` : ""}</div>
+      <div class="shot-tools">${viewSeg()}
+        <span class="select"><select id="shotWho" aria-label="Whose shots"><option value="">All players</option>${sides.map((s, i) => `<optgroup label="${esc(s.t.displayName)}">${shooters[i].map(a => `<option value="${esc(a.athlete.id)}"${a.athlete.id === shotFilter ? " selected" : ""}>${esc(a.athlete.displayName)}</option>`).join("")}</optgroup>`).join("")}</select></span></div>
+    </div>
+    <div class="court" data-mode="${mode}" data-view="${shotView}" style="--away:${inks[0]};--home:${inks[1]}">
+      ${courtSvg(shots, "wide")}${courtSvg(shots, "upright")}${zoneLabels([0, 1])}
+      ${sides.map((s, i) => s.five.map(({ a, slot }) => {
+        const [x, y] = courtXY(i, ...SPOTS[slot]);
+        return `<button class="on-court" data-player="${esc(a.athlete.id)}" style="--x:${(x / 9.4).toFixed(1)}%;--y:${(y / 5).toFixed(1)}%;--ring:${inks[i]}">
+          <img src="${esc(a.athlete.headshot?.href)}" alt=""><span>${esc(a.athlete.shortName || a.athlete.displayName)}${a.stats?.length ? ` <b>${esc(a.stats[s.keys.indexOf("points")])}</b>` : ""}</span></button>`;
+      }).join("")).join("")}
+      <div class="court-card" hidden></div>
+    </div>
+    <div class="court-sum">${sides.map((s, i) => `<span><i style="background:${inks[i]}"></i><b>${esc(s.t.abbreviation)}</b><em></em></span>`).join("")}${shotKey(inks)}</div>
+    </section>`;
+}
+function wireCourt(sides, shots, fts, inks) {
+  const box = main.querySelector(".court-box");
+  if (!box) return;
+  const court = box.querySelector(".court"), card = box.querySelector(".court-card"), pick = document.getElementById("shotWho");
+  const dots = [...court.querySelectorAll("[data-shot]")];
+  wireView(box, court);
+  // Show one player's shots, or everyone's, and count them under the court.
+  const show = who => {
+    const mine = list => list.filter(s => !who || s.who === who);
+    court.classList.toggle("many", !who);
+    for (const d of dots) d.classList.toggle("off", !!who && shots[d.dataset.shot].who !== who);
+    box.querySelectorAll(".court-sum > span").forEach((el, i) => {
+      const fg = mine(shots).filter(s => s.side === i), ft = mine(fts).filter(s => s.side === i);
+      el.hidden = box.querySelectorAll(".k-zones i")[i].hidden = !fg.length && !ft.length;
+      el.querySelector("em").textContent = `FG ${madeOf(fg)} · 3PT ${madeOf(fg.filter(s => s.three))} · FT ${madeOf(ft)}`;
+    });
+    paintZones(court, mine(shots), inks);
+  };
+  const hide = () => { card.hidden = true; court.classList.remove("peek"); court.querySelectorAll(".on-court.me").forEach(e => e.classList.remove("me")); show(shotFilter); };
+  box.querySelectorAll("[data-court]").forEach(b => b.onclick = () => {
+    courtMode = box.dataset.mode = court.dataset.mode = b.dataset.court;
+    box.querySelectorAll("[data-court]").forEach(x => x.setAttribute("aria-selected", x === b));
+    hide();
+  });
+  if (pick) pick.onchange = () => { shotFilter = pick.value; hide(); };
+  // Pointing at a starter: his line for the game on the other half, and his own shots on this one.
+  court.querySelectorAll(".on-court").forEach(el => {
+    const i = sides.findIndex(s => s.athletes.some(a => a.athlete.id === el.dataset.player));
+    const a = sides[i].athletes.find(a => a.athlete.id === el.dataset.player);
+    const val = key => a.stats?.[sides[i].keys.indexOf(key)] ?? "–";
+    const open = () => {
+      card.className = `court-card ${i ? "on-away" : "on-home"}`;
+      card.style.setProperty("--ink", i ? "var(--home)" : "var(--away)");
+      card.innerHTML = `<h4>${esc(a.athlete.displayName)}<small>${esc(val("minutes"))} min</small></h4>
+        <div class="cc-big">${[["points", "PTS"], ["rebounds", "REB"], ["assists", "AST"], ["steals", "STL"], ["blocks", "BLK"]].map(([k, l]) => `<span><b>${esc(val(k))}</b>${l}</span>`).join("")}</div>
+        <div class="cc-row">${BOX.slice(6).map(([k, l]) => `<span>${l} <b>${esc(val(k))}</b></span>`).join("")}</div>`;
+      card.hidden = false;
+      show(a.athlete.id);
+      court.classList.add("peek"); el.classList.add("me");
+    };
+    el.onpointerenter = e => { if (e.pointerType === "mouse") open(); };
+    el.onpointerleave = hide;
+    el.onfocus = () => { if (el.matches(":focus-visible")) open(); };
+    el.onblur = hide;
+  });
+  wireDots(court, shots, card, s => {
+    card.className = `court-card shot-card ${s.side ? "on-away" : "on-home"}`;
+    card.style.setProperty("--ink", s.side ? "var(--home)" : "var(--away)");
+  });
+  show(shotFilter);
+}
+
+/* ---------- Shot chart on player pages ---------- */
+// Built from the play-by-play of his recent games; only his own shots are kept from each.
+const playerGames = new Map(); // "player|game" -> { shots, fts }
+let playerSpan = 5;
+async function gameShots(player, game) {
+  const key = `${player}|${game}`;
+  if (!playerGames.has(key)) {
+    const res = await fetch(`${SITE}/site/v2/sports/basketball/nba/summary?event=${game}`);
+    if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
+    const plays = ((await res.json()).plays || []).filter(p => p.participants?.[0]?.athlete?.id === player);
+    const sides = [{ t: { id: plays[0]?.team?.id } }];
+    playerGames.set(key, { shots: readShots(plays, sides), fts: readFreeThrows(plays, sides) });
+  }
+  return playerGames.get(key);
+}
+async function playerShots(id, box, ink) {
+  const log = await getJSON(`${WEB}/sports/basketball/nba/athletes/${id}/gamelog`).catch(() => null);
+  const games = [...new Set((log?.seasonTypes || []).filter(t => !/preseason/i.test(t.displayName)).flatMap(t => t.categories || []).filter(c => c.type === "event").flatMap(c => c.events || []).map(e => e.eventId))]
+    .sort((a, b) => new Date(log.events[b]?.gameDate || 0) - new Date(log.events[a]?.gameDate || 0));
+  if (!games.length || !box.isConnected) return;
+  const spans = [5, 10].filter(n => n < games.length);
+  const draw = async () => {
+    const span = playerSpan && playerSpan < games.length ? playerSpan : 0, list = span ? games.slice(0, span) : games;
+    box.innerHTML = `<h3>Shot chart</h3>
+      <div class="court-bar"><div class="seg">${spans.map(n => `<button data-span="${n}" aria-selected="${n === span}">Last ${n}</button>`).join("")}<button data-span="0" aria-selected="${!span}">Season</button></div>${viewSeg()}</div>
+      <div class="p-shots"><p class="status">Loading shots…</p></div>`;
+    box.querySelectorAll("[data-span]").forEach(b => b.onclick = () => { playerSpan = +b.dataset.span; draw(); });
+    const body = box.querySelector(".p-shots"), got = [];
+    let next = 0, done = 0, missed = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (next < list.length && body.isConnected) {
+        const game = list[next++];
+        try { got.push({ ...await gameShots(id, game), day: `${fmtDay(new Date(log.events[game]?.gameDate))} ${log.events[game]?.atVs || "vs"} ${log.events[game]?.opponent?.abbreviation || ""}` }); } catch { missed++; }
+        if (body.isConnected) body.firstElementChild.textContent = `Loading shots… ${++done} of ${list.length} games`;
+      }
+    }));
+    if (!body.isConnected) return;
+    const shots = got.flatMap(g => g.shots.map(s => ({ ...s, when: `${g.day} · ${s.when}` }))), fts = got.flatMap(g => g.fts);
+    if (!shots.length) { body.innerHTML = `<p class="status">${missed ? "Couldn't load his shots. Try again later." : "No shots in these games."}</p>`; return; }
+    const rows = [["At the rim", s => s.zone === "rim", 66.4], ["Close, to 8 ft", s => s.zone === "near", 44.5], ["Mid-range", s => s.zone[0] === "2", 42.5], ["3-pointers", s => s.three, 35.5]];
+    const row = (name, l, avg) => { const p = l.length ? l.filter(s => s.made).length / l.length * 100 : null; return `<tr><td class="left">${name}</td><td>${madeOf(l)}</td><td class="pct">${p === null ? "–" : `${p.toFixed(1)}%`}</td><td class="${p === null || avg === null ? "" : p >= avg ? "w" : "l"}">${p === null || avg === null ? "" : `${p >= avg ? "+" : "−"}${Math.abs(p - avg).toFixed(1)}`}</td></tr>`; };
+    body.innerHTML = `
+      <div><div class="court half many" data-mode="shots" data-view="${shotView}" style="--away:${ink}">${courtSvg(shots, "half")}${zoneLabels([0])}<div class="court-card shot-card" hidden></div></div>${shotKey([ink])}</div>
+      <div class="table-wrap flat"><table><thead><tr><th class="left">${list.length} game${list.length > 1 ? "s" : ""}</th><th>FG</th><th>FG%</th><th title="Compared with the league's average">vs avg</th></tr></thead>
+        <tbody>${rows.map(([n, f, avg]) => row(n, shots.filter(f), avg)).join("")}${row("All shots", shots, 46.1)}${row("Free throws", fts, null)}</tbody></table>${missed ? `<p class="legend">${missed} game${missed > 1 ? "s" : ""} couldn't be loaded.</p>` : ""}</div>`;
+    const court = body.querySelector(".court");
+    paintZones(court, shots, [ink]);
+    wireView(box, court);
+    wireDots(court, shots, court.querySelector(".court-card"));
+  };
+  draw();
 }
 
 /* ---------- My Team ---------- */
@@ -1252,6 +1480,7 @@ async function showPlayer(id) {
       ${latest ? `
         <h3>${esc(latest.season.displayName)} per game</h3>
         <div class="tiles">${["PTS", "REB", "AST", "STL", "BLK", "FG%", "3P%", "MIN"].map(l => `<div class="tile"><div class="v">${esc(pick(latest, l))}</div><div class="k">${l}</div></div>`).join("")}</div>
+        <section id="playerShots"></section>
         <h3>Season by season</h3>
         <div class="table-wrap"><table>
           <thead><tr><th class="left">Season</th><th class="left">Team</th>${avg.labels.map(l => `<th>${esc(l)}</th>`).join("")}</tr></thead>
@@ -1268,6 +1497,8 @@ async function showPlayer(id) {
       tr.onclick = toggle;
       tr.onkeydown = e => { if (e.key === "Enter") toggle(); };
     });
+    const shotBox = document.getElementById("playerShots");
+    if (shotBox) playerShots(String(id), shotBox, a.team ? teamInk(a.team) : "#2b2724").catch(() => {});
     wireLinks(main);
   } catch (e) { main.innerHTML = `<div class="toolbar">${backBtn()}</div>${failed(e)}`; wireLinks(main); }
 }
