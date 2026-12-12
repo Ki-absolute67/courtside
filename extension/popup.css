@@ -621,3 +621,45 @@ tr.split td { font-size: 0.86em; color: var(--muted, #888); padding-top: 4px; pa
 .br b { font-size: 18px; }
 .mr2.win, .mr2.win b, .br.win, .br.win b { color: var(--fg); font-weight: 800; }
 .playin-grid > div { grid-template-columns: repeat(3, 108px); }
+
+/* Standings cutoffs: dashed under the playoff spots (6), solid under the play-in (10). */
+.cutoff td { border-bottom: 2px dashed var(--fg); }
+.cutoff.out td { border-bottom: 2px solid var(--muted); }
+.legend.key span::before { border-top: 2px dashed var(--fg); }
+.legend.key .k-pi::before { border-top: 2px solid var(--muted); }
+
+/* Scores: games of My Team first, marked. */
+.mine-tag { font-size: 11px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.game.mine { box-shadow: inset 0 0 0 2px var(--accent); }
+.game.mine.is-live { box-shadow: inset 0 3px 0 #ff3b30, inset 0 0 0 2px var(--accent); }
+
+/* Leaders, broadcast style: flat table, team-colour bar by the rank, condensed numbers. */
+.leaders { box-shadow: none; border-radius: 8px; }
+.leaders tbody tr td { border-radius: 0; }
+.leaders tbody tr + tr td { border-top: 1px solid var(--line); }
+.leaders td { font-family: var(--num); font-size: 15px; }
+.leaders td:nth-child(2), .leaders td:nth-child(3) { font-family: var(--font); font-size: 13px; }
+.leaders td.rank { box-shadow: inset 4px 0 0 var(--ink); padding-left: 12px; font-size: 16px; font-weight: 700; color: var(--muted); }
+.leaders tr.top3 td.rank { color: var(--fg); font-size: 20px; }
+.leaders th.sorted { color: var(--bg); background: var(--fg); border-radius: 6px 6px 0 0; }
+.leaders td.col-on { background: var(--surface-2); color: var(--fg); font-size: 17px; font-weight: 700; }
+.toolbar .select select { border-radius: 8px; }
+
+/* Player page in the team's colour: the profile becomes a header band. */
+.player-view .profile { background: linear-gradient(110deg, var(--ink) 0%, var(--ink) 55%, color-mix(in srgb, var(--ink) 62%, #000) 100%); color: #fff; box-shadow: none; border-radius: 10px; padding: 20px 22px; margin-bottom: 10px; }
+.player-view .profile img { background: rgb(255 255 255 / .14); }
+.player-view .profile h2 { color: #fff; }
+.player-view .jersey { color: rgb(255 255 255 / .6); font-family: var(--num); font-weight: 700; }
+.player-view .profile .muted { color: rgb(255 255 255 / .75); font-weight: 700; }
+.player-view .profile .row-link { color: #fff; }
+.player-view .profile .facts span { background: rgb(0 0 0 / .22); color: rgb(255 255 255 / .75); border-radius: 4px; }
+.player-view .profile .facts b { color: #fff; }
+.player-view .tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.player-view tr.career td { font-family: var(--num); font-size: 16px; font-weight: 700; background: color-mix(in srgb, var(--ink) 12%, var(--surface)); border-top: 2px solid var(--ink); }
+.player-view tr.career td:first-child { font-family: var(--font); font-size: 13px; font-weight: 800; }
+@media (max-width: 700px) {
+  html.web .player-view .profile { gap: 12px; padding: 16px 14px; }
+  html.web .player-view .profile img { width: 64px; height: 64px; }
+  html.web .player-view .profile h2 { font-size: 22px; }
+  html.web .player-view .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -118,13 +118,16 @@ async function showScores() {
   try {
     const dayKey = local.toISOString().slice(0, 10).replace(/-/g, "");
     cache.delete(`${SITE}/site/v2/sports/basketball/nba/scoreboard?dates=${dayKey}`); // scores change, always refetch
-    const data = await getJSON(`${SITE}/site/v2/sports/basketball/nba/scoreboard?dates=${dayKey}`);
+    const [data, favs] = await Promise.all([getJSON(`${SITE}/site/v2/sports/basketball/nba/scoreboard?dates=${dayKey}`), favStore.get()]);
     if (!data.events?.length) { box.innerHTML = `<p class="status">No NBA games on this day.</p>`; return; }
-    box.innerHTML = `<div class="games">${data.events.map(gameCard).join("")}</div>`;
+    // Games of the teams in My Team come first, in the order the teams were picked; the rest keep ESPN's order.
+    const rankOf = ev => { const r = ev.competitions[0].competitors.map(c => favs.indexOf(c.team.id)).filter(i => i >= 0); return r.length ? Math.min(...r) : Infinity; };
+    const events = data.events.map((ev, i) => [ev, rankOf(ev), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+    box.innerHTML = `<div class="games">${events.map(([ev, rank]) => gameCard(ev, rank < Infinity)).join("")}</div>`;
     wireLinks(box);
   } catch (e) { box.innerHTML = failed(e); }
 }
-function gameCard(ev) {
+function gameCard(ev, mine = false) {
   const comp = ev.competitions[0];
   const st = ev.status.type;
   const teams = [...comp.competitors].sort((a, b) => (a.homeAway === "away" ? -1 : 1));
@@ -147,8 +150,8 @@ function gameCard(ev) {
     const unit = cat.name === "points" ? "PTS" : "PPG";
     return `<div>${esc(t.team.abbreviation)}: <button class="row-link" data-player="${esc(l.athlete.id)}">${esc(l.athlete.displayName)}</button> ${esc(l.displayValue)} ${unit}</div>`;
   }).join("");
-  return `<article class="game${st.state === "in" ? " is-live" : ""}" data-game="${esc(ev.id)}" tabindex="0">
-    <div class="game-state"><span>${stateLabel}${gameTag(noteOf(ev)) ? ` <span class="pill tag">${esc(gameTag(noteOf(ev)))}</span>` : ""}</span><span>${esc(comp.broadcasts?.[0]?.names?.[0] || "")}</span></div>
+  return `<article class="game${st.state === "in" ? " is-live" : ""}${mine ? " mine" : ""}" data-game="${esc(ev.id)}" tabindex="0">
+    <div class="game-state"><span>${stateLabel}${gameTag(noteOf(ev)) ? ` <span class="pill tag">${esc(gameTag(noteOf(ev)))}</span>` : ""}${mine ? ` <span class="mine-tag">★ My Team</span>` : ""}</span><span>${esc(comp.broadcasts?.[0]?.names?.[0] || "")}</span></div>
     ${lines}
     ${leaders ? `<div class="game-leaders">${leaders}</div>` : ""}
   </article>`;
@@ -173,20 +176,16 @@ function gameTag(h) {
   return h.replace(/^NBA /, "");
 }
 
-// Every team's colour, for the bars in standings tables and brackets. Fetched once and cached.
-const inkById = {};
-async function loadInks() {
-  try {
-    const d = await getJSON(`${SITE}/site/v2/sports/basketball/nba/teams`);
-    for (const { team } of d.sports[0].leagues[0].teams) inkById[team.id] = teamInk(team);
-  } catch {}
-}
+// Every team's colour (dark enough for white text), for the bars in standings, brackets and leaders.
+// Kept here because ESPN's teams list doesn't always allow the website to read it.
+const TEAM_INK = { 1:"c8102e",2:"008348",17:"000000",30:"008ca8",4:"ce1141",5:"860038",6:"0064b1",7:"0e2240",8:"1d428a",9:"1d428a",10:"ce0e2d",11:"0c2340",12:"12173f",13:"552583",29:"5d76a9",14:"98002e",15:"00471b",16:"266092",3:"0a2240",18:"1d428a",25:"007ac1",19:"0150b5",20:"1d428a",21:"29127a",22:"e03a3e",23:"5a2d81",24:"000000",28:"d91244",26:"4e008e",27:"e31837" };
+const inkById = Object.fromEntries(Object.entries(TEAM_INK).map(([k, v]) => [k, "#" + v]));
 const inkOf = id => inkById[id] || "var(--line)";
 
 async function showStandings() {
   loading("Loading standings…");
   try {
-    const [data] = await Promise.all([getJSON(STANDINGS), loadInks()]);
+    const data = await getJSON(STANDINGS);
     main.innerHTML = `
       <div class="toolbar"><h2>Standings</h2><span class="muted">${esc(data.children[0].standings.seasonDisplayName)}</span></div>
       <div class="seg" role="tablist">${[["league", "League"], ["cup", "NBA Cup"], ["playoffs", "Playoffs"]].map(([k, n]) =>
@@ -543,7 +542,7 @@ async function showLeaders() {
       <span class="select"><select id="cat">${LEADER_CATS.map(([k, n]) => `<option value="${k}"${k === leaderSort ? " selected" : ""}>${n}</option>`).join("")}</select></span>
     </div>
     <div id="lt"><p class="status">Loading leaders…</p></div>
-    <p class="legend">Qualified players only. Click a column header to re-rank, or a name to open the player.</p>`;
+    <p class="legend">Qualified players only. Click a column to re-rank.</p>`;
   document.getElementById("cat").onchange = e => { leaderSort = e.target.value; showLeaders(); };
   const box = document.getElementById("lt");
   try {
@@ -555,10 +554,10 @@ async function showLeaders() {
       const cat = a.categories.find(c => c.name === data.categories[ci]?.name);
       return cat?.totals?.[ni] ?? "";
     };
-    box.innerHTML = `<div class="table-wrap"><table>
+    box.innerHTML = `<div class="table-wrap leaders"><table>
       <thead><tr><th>#</th><th class="left">Player</th><th class="left">Team</th>
         ${LEADER_COLS.map(([k, n]) => `<th class="sortable${k === leaderSort ? " sorted" : ""}" data-k="${k}">${n}</th>`).join("")}</tr></thead>
-      <tbody>${data.athletes.map((a, i) => `<tr data-player="${esc(a.athlete.id)}">
+      <tbody>${data.athletes.map((a, i) => `<tr data-player="${esc(a.athlete.id)}" style="--ink:${inkOf(a.athlete.teamId)}"${i < 3 ? ` class="top3"` : ""}>
         <td class="rank">${i + 1}</td>
         <td><div class="who"><img src="${esc(a.athlete.headshot?.href)}" alt="" loading="lazy"><span class="hl">${esc(a.athlete.displayName)}</span></div></td>
         <td class="left muted">${esc(a.athlete.teamShortName)}</td>
@@ -1151,6 +1150,7 @@ async function showPlayer(id) {
     const team = a.team?.id ? `<button class="row-link" data-team="${esc(a.team.id)}">${esc(a.team.displayName)}</button>` : "";
     main.innerHTML = `
       <div class="toolbar">${backBtn()}</div>
+      <div class="team-view player-view" style="--ink:${a.team ? teamInk(a.team) : "#2b2724"}">
       <section class="profile">
         <img src="${esc(a.headshot?.href)}" alt="${esc(a.displayName)}">
         <div>
@@ -1168,7 +1168,8 @@ async function showPlayer(id) {
           <tbody>
             ${seasons.map((s, i) => `<tr${s.parts.length ? ` class="traded" data-split="${i}" tabindex="0" title="Show each team"` : ""}><td class="hl">${esc(s.season.displayName)}${s.parts.length ? `<span class="caret">▸</span>` : ""}</td><td class="left muted">${s.parts.length ? `<small>${esc(s.label)}</small>` : esc(s.label)}</td>${s.stats.map(v => `<td>${esc(v)}</td>`).join("")}</tr>${s.parts.map(p => `<tr class="split" data-of="${i}" hidden><td></td><td class="left muted">${esc(abbr(p))}</td>${p.stats.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}`).join("")}
             ${avg.totals ? `<tr class="career"><td>Career</td><td></td>${avg.totals.map(v => `<td>${esc(v)}</td>`).join("")}</tr>` : ""}
-          </tbody></table></div>` : `<p class="status">No NBA regular-season stats yet for this player.</p>`}`;
+          </tbody></table></div>` : `<p class="status">No NBA regular-season stats yet for this player.</p>`}
+      </div>`;
     main.querySelectorAll("tr[data-split]").forEach(tr => {
       const toggle = () => {
         const open = tr.classList.toggle("open");
